@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YouTube Automation Agent · Estúdio gratuito</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b0b0b;color:#f3f4f6}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#17263a 0,transparent 35%),#0b0b0b}
+main{max-width:980px;margin:auto;padding:36px 20px 64px}.eyebrow{color:#d6a93a;letter-spacing:.18em;font-size:12px;font-weight:700}
+h1{font-size:clamp(28px,5vw,44px);margin:12px 0}.intro{color:#aab4c3;max-width:700px;line-height:1.6}
+.panel{background:#15191f;border:1px solid #303743;border-radius:16px;padding:22px;margin-top:22px}
+label{display:block;color:#cbd5e1;font-size:14px;font-weight:600;margin:15px 0 7px}
+input,textarea,select{width:100%;background:#0d1117;color:#f8fafc;border:1px solid #394454;border-radius:9px;padding:12px;font:inherit}
+textarea{min-height:270px;resize:vertical;line-height:1.55}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+button,.download{display:inline-block;background:#b8860b;color:#111827;font-weight:800;border:0;border-radius:9px;padding:13px 18px;margin-top:18px;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.5;cursor:wait}.muted{color:#9ca3af;font-size:13px;line-height:1.5}.status{margin-top:14px;color:#dbeafe;white-space:pre-wrap}.checks{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}.check{font-size:12px;padding:6px 9px;border-radius:99px;background:#252b34}.ok{color:#86efac}.bad{color:#fca5a5}
+@media(max-width:650px){.grid{grid-template-columns:1fr}main{padding:26px 14px}}
+</style></head>
+<body><main>
+<div class="eyebrow">YOUTUBE AUTOMATION AGENT / LOCAL STUDIO</div>
+<h1>Seu estúdio de vídeo, sem APIs pagas.</h1>
+<p class="intro">Cole um roteiro produzido aqui no ChatGPT ou escrito por você. O estúdio cria cartões visuais, gera narração em português e monta um MP4 com FFmpeg. O estilo inicial é faceless, com versões horizontal e vertical.</p>
+<section class="panel">
+<h2>Verificação do ambiente</h2><p class="muted">O processamento acontece no Codespace. A primeira instalação precisa de internet; a voz usa Edge-TTS sem chave de API.</p>
+<div id="checks" class="checks"><span class="muted">Verificando…</span></div>
+</section>
+<section class="panel">
+<h2>Montar vídeo</h2>
+<label for="title">Título do vídeo</label><input id="title" maxlength="120" placeholder="Ex.: 5 histórias curiosas sobre o Recife">
+<div class="grid">
+<div><label for="format">Formato</label><select id="format"><option value="long">Vídeo longo · 16:9</option><option value="short">Short · 9:16</option></select></div>
+<div><label for="voice">Voz em português</label><select id="voice"><option value="pt-BR-FranciscaNeural">Francisca · feminina</option><option value="pt-BR-AntonioNeural">Antônio · masculina</option></select></div>
+</div>
+<label for="script">Roteiro completo</label><textarea id="script" placeholder="Cole o roteiro aqui. Separe as cenas ou parágrafos com uma linha em branco."></textarea>
+<p class="muted">Dica: parágrafos separados por linha em branco viram cenas. Para um resultado melhor, organize o roteiro em blocos curtos e revise a pronúncia antes de renderizar.</p>
+<label for="apiKey">Chave local do painel (se solicitada)</label><input id="apiKey" type="password" autocomplete="off" placeholder="API_KEY do arquivo .env (não é chave de IA)">
+<button id="render">Gerar MP4</button>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const saved=localStorage.getItem('yaa_api_key')||'';
+$('apiKey').value=saved;
+async function check(){
+ try{
+  const r=await fetch('/api/manual-studio/status');const j=await r.json();
+  const names={ffmpeg:'FFmpeg',ffprobe:'FFprobe',edgeTts:'Edge-TTS'};
+  $('checks').innerHTML=Object.entries(names).map(([k,n])=>'<span class="check '+(j.checks[k]?'ok':'bad')+'">'+(j.checks[k]?'✓ ':'× ')+n+'</span>').join('');
+ }catch(e){$('checks').textContent='Não foi possível verificar o ambiente.'}
+}
+$('render').addEventListener('click',async()=>{
+ const title=$('title').value.trim(),script=$('script').value.trim();
+ if(!title||script.length<80){$('status').textContent='Informe o título e um roteiro com pelo menos 80 caracteres.';return}
+ const key=$('apiKey').value.trim();localStorage.setItem('yaa_api_key',key);
+ $('render').disabled=true;$('status').textContent='Gerando narração e montando o vídeo. Isso pode levar alguns minutos…';
+ try{
+  const r=await fetch('/api/manual-studio/render',{method:'POST',headers:{'Content-Type':'application/json',...(key?{'x-api-key':key}:{})},body:JSON.stringify({title,script,format:$('format').value,voice:$('voice').value})});
+  const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Falha ao gerar o vídeo.');
+  const v=j.result;$('status').innerHTML='';
+  const p=document.createElement('p');p.textContent='Vídeo pronto · '+Math.floor(v.durationSeconds/60)+' min '+(v.durationSeconds%60)+' s · '+v.narrationProvider;
+  const a=document.createElement('a');a.className='download';a.href=v.downloadUrl+(key?'?key='+encodeURIComponent(key):'');a.textContent='Baixar MP4';
+  $('status').append(p,a);
+ }catch(e){$('status').textContent=e.message}
+ finally{$('render').disabled=false}
+});
+check();
+</script></body></html>
