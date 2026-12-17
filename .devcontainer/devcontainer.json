@@ -10,7 +10,7 @@
       "onAutoForward": "openBrowser"
     }
   },
-  "postCreateCommand": "npm ci",
+  "postCreateCommand": "npm ci && python3 -m pip install --user edge-tts",
   "remoteEnv": {
     "HOST": "0.0.0.0",
     "PORT": "3456"
