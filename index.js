@@ -388,7 +388,8 @@ class YouTubeAutomationAgent {
       ctx.scheduler = new DailyAutomation(ctx.agents, ctx.db, {
         generateContent: input => this.runInWorkspace(entry.id, () => this.queueScheduledContent(input)),
         engagement: ctx.engagement,
-        experiments: ctx.experiments
+        experiments: ctx.experiments,
+        notify: notification => ctx.operator.notify(notification)
       });
       await ctx.scheduler.initialize();
 
