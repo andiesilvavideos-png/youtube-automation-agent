@@ -71,7 +71,14 @@
     "publishOnlyScheduledItems": true,
     "defaultPrivacyStatus": "private_until_schedule",
     "scheduleTimezone": "America/Sao_Paulo",
-    "cadence": null,
+    "cadence": {
+      "longFormVideosPerWeek": 2,
+      "shortsPerWeek": 7,
+      "shortsDerivedFromLongForm": true,
+      "allowMultipleShortsPerLongForm": true,
+      "distribution": "one_short_per_day",
+      "scheduleDaysAndTimes": "to_be_configured"
+    },
     "dailyPublishTimes": []
   },
   "costPolicy": {
@@ -83,6 +90,7 @@
   },
   "implementationStatus": {
     "profileSpecification": "defined",
+    "publishingCadence": "defined_scheduleDaysAndTimes_pending",
     "runtimeIntegration": "pending",
     "researchAutomation": "pending",
     "chatgptAssistedScriptHandoff": "pending",
