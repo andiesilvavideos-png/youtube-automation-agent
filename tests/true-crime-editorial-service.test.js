@@ -59,6 +59,6 @@ test('localizes supported missing-child headlines for the Video Studio title fal
   assert.ok(helper, 'dashboard title localizer should exist');
   const headline = 'Missing 11-year-old girl last seen in west Aurora on Tuesday';
   const localized = vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(headline)})`);
-  assert.equal(localized, 'Menina de 11 anos desaparecida foi vista pela última vez em região oeste de Aurora na terça-feira');
+  assert.equal(localized, 'Menina de 11 anos desaparecida foi vista pela última vez na região oeste de Aurora na terça-feira');
   assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline('Unmatched headline')`), '');
 });
