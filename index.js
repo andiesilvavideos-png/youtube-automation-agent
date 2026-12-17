@@ -1740,6 +1740,40 @@ class YouTubeAutomationAgent {
       }
     });
 
+    // ── True Crime public-source research leads ──────────────────────────
+    this.app.get('/api/true-crime/research', protect, async (req, res) => {
+      try {
+        const strategy = this.agents?.strategy;
+        if (!strategy || strategy.channelProfile?.editorial?.niche !== 'true_crime') {
+          return res.status(409).json({ success: false, error: 'The True Crime channel profile is not loaded for this workspace' });
+        }
+        if (String(req.query.refresh || '').toLowerCase() === 'true') {
+          strategy.trueCrimeResearch.cacheExpiresAt = 0;
+        }
+        await strategy.analyzeTrends();
+        const leads = strategy.trendingTopics.map(item => ({
+          title: item.topic,
+          category: item.category || item.evidence?.[0]?.category || null,
+          score: item.score,
+          sources: item.evidence || [],
+          verificationStatus: item.verificationStatus || 'unverified_discovery_lead',
+          requiresPrimarySourceVerification: true
+        }));
+        return res.json({
+          success: true,
+          result: {
+            profileId: strategy.channelProfile.profileId,
+            generatedAt: new Date().toISOString(),
+            count: leads.length,
+            notice: 'These are discovery leads from public news RSS feeds, not verified facts. Confirm every material claim using primary records and reputable reporting before scripting or publication.',
+            leads
+          }
+        });
+      } catch (error) {
+        return res.status(500).json({ success: false, error: error.message });
+      }
+    });
+
     // ── Content Opportunity Radar (Outlier Finder) ────────────────────────
     this.app.get('/api/opportunities', async (req, res) => {
       try {
