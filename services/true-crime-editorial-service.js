@@ -86,16 +86,17 @@ class TrueCrimeEditorialService {
     const item = store.selected.find(entry => entry.id === id);
     if (!item) throw new Error('Selected True Crime lead not found');
     return [
-      'Você é roteirista de um canal documental True Crime em português brasileiro.',
+      'Você é roteirista e editor de um canal documental True Crime produzido integralmente em português brasileiro (pt-BR).',
+      'REGRA OBRIGATÓRIA DE IDIOMA: escreva em português brasileiro todos os títulos, subtítulos, títulos de Shorts, chamadas, textos de tela, descrições, resumo, capítulos, thumbnail, palavras-chave e metadados sugeridos para o YouTube. Não deixe títulos em inglês nem copie a manchete estrangeira como título final. Traduza e adapte a ideia da manchete para um título natural em português, sem alterar o sentido nem acrescentar fatos. Preserve nomes próprios e títulos oficiais de obras quando necessário.',
       'Crie um roteiro narrativo para um documentário de YouTube de 10 a 15 minutos, com abertura forte, contexto, desenvolvimento cronológico, conclusão e convite à inscrição.',
       'Use somente as informações fornecidas no dossiê. Não invente nomes, datas, falas, provas, motivações, estatísticas ou desfechos. Quando uma informação não estiver disponível, sinalize isso no texto ou omita-a.',
       'A pauta ainda é uma pista não verificada. Não apresente alegações como fatos estabelecidos. Não inclua descrições gráficas ou sensacionalistas.',
-      'Ao final, proponha 3 ideias de Shorts derivados do documentário, cada um com gancho, trecho narrativo e título.',
+      'Ao final, proponha 3 ideias de Shorts derivados do documentário. Cada Short deve ter título em português brasileiro, gancho, trecho narrativo e chamada para ação.',
       '',
       'DOSSIÊ EDITORIAL',
       JSON.stringify(item, null, 2),
       '',
-      'Entregue: título, resumo, roteiro completo dividido em cenas, sugestões visuais por cena, texto de narração e 3 roteiros de Shorts.'
+      'Entregue nesta ordem: (1) título principal em português brasileiro; (2) 3 opções alternativas de título, também em português; (3) resumo e descrição para YouTube em português; (4) roteiro completo dividido em cenas, com sugestões visuais e texto de narração em português; (5) textos de tela e capítulos em português; (6) 3 roteiros de Shorts, cada um com título em português; (7) texto curto para thumbnail em português; (8) palavras-chave e metadados em português. Antes de finalizar, revise e substitua qualquer título ou texto editorial que tenha permanecido em inglês, exceto nomes próprios e títulos oficiais que devam ser preservados.'
     ].join('\n');
   }
 

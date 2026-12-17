@@ -1787,7 +1787,14 @@ document.addEventListener('click', async event => {
       showToast('Cole primeiro um roteiro completo do ChatGPT.', 'error');
       return;
     }
-    localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({ title: item?.title || 'Documentário True Crime', script, format: 'both' }));
+    const scriptTitle = script.match(/^ *(?:#{1,3} *)?Título(?: do documentário)? *[:—-] *(.+)$/im)?.[1]?.trim();
+    const sourceTitle = String(item?.title || '').trim();
+    const title = scriptTitle || localizeTrueCrimeHeadline(sourceTitle) || 'Caso de True Crime';
+    localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({
+      title,
+      script,
+      format: 'both'
+    }));
     window.open('/manual-studio.html', '_blank', 'noopener');
     return;
   }
@@ -2490,6 +2497,43 @@ async function loadTrueCrimeEditorial() {
     const target = $('#true-crime-selected-list');
     if (target) target.innerHTML = empty(error.message || 'Unable to load selected cases.');
   }
+}
+
+function localizeTrueCrimeHeadline(headline) {
+  const value = String(headline || '').trim();
+  if (!value) return '';
+
+  const missingPerson = value.match(/^Missing (\d+)-year-old (girl|boy|child) last seen in (.+?) on (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/i);
+  if (missingPerson) {
+    const [, age, subject, rawLocation, rawDay] = missingPerson;
+    const people = { girl: 'Menina', boy: 'Menino', child: 'Criança' };
+    const days = {
+      monday: 'segunda-feira', tuesday: 'terça-feira', wednesday: 'quarta-feira',
+      thursday: 'quinta-feira', friday: 'sexta-feira', saturday: 'sábado', sunday: 'domingo'
+    };
+    const location = rawLocation
+      .replace(/^west\s+/i, 'região oeste de ')
+      .replace(/^east\s+/i, 'região leste de ')
+      .replace(/^north\s+/i, 'região norte de ')
+      .replace(/^south\s+/i, 'região sul de ');
+    const locationPhrase = location.startsWith('região ') ? `na ${location}` : `em ${location}`;
+    return `${people[subject.toLowerCase()]} de ${age} anos desaparecida foi vista pela última vez ${locationPhrase} na ${days[rawDay.toLowerCase()]}`;
+  }
+
+  if (/^What's a forensic sculptor\? This cold case can tell you$/i.test(value)) {
+    return 'O que é um escultor forense? Este caso não solucionado pode explicar';
+  }
+
+  if (/^Trumpiana: Con artist, draft dodger, fraud, special agent! - The American Bazaar$/i.test(value)) {
+    return 'Trumpiana: vigarista, evasor do recrutamento militar, fraudador e agente especial!';
+  }
+
+  // Headlines already written in Portuguese should remain unchanged.
+  if (/\b(operação|policial|investigação|desaparecida|desaparecido|homem|mulher|criança|caso|crime|termina|domina|iluminação|munique|bayern|suspeito|polícia|mistério|fraude|golpe)\b/i.test(value)) {
+    return value;
+  }
+
+  return '';
 }
 
 function renderTrueCrimeEditorial() {

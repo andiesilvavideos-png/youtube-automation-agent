@@ -23,6 +23,8 @@ test('selects a public RSS lead, creates a dossier and builds a ChatGPT handoff'
   assert.ok(selected.dossier.availableInformation.length >= 4);
   const prompt = await service.buildChatGPTHandoff(selected.id);
   assert.match(prompt, /português brasileiro/);
+  assert.match(prompt, /todos os títulos, subtítulos, títulos de Shorts/);
+  assert.match(prompt, /Não deixe títulos em inglês/);
   assert.match(prompt, /Não invente/);
   assert.match(prompt, /DOSSIÊ EDITORIAL/);
   const list = await service.list();
@@ -48,4 +50,19 @@ test('rejects invalid source URLs and unknown dossier IDs', async t => {
   const service = new TrueCrimeEditorialService({ dataDir: root });
   await assert.rejects(() => service.selectLead({ title: 'Unsafe', source: { url: 'javascript:alert(1)' } }));
   await assert.rejects(() => service.buildChatGPTHandoff('missing'));
+});
+
+test('localizes supported missing-child headlines for the Video Studio title fallback', async () => {
+  const vm = require('node:vm');
+  const app = await fs.readFile(path.join(__dirname, '../dashboard/app.js'), 'utf8');
+  const helper = app.match(/function localizeTrueCrimeHeadline\(headline\) \{[\s\S]*?\n\}/);
+  assert.ok(helper, 'dashboard title localizer should exist');
+  const headline = 'Missing 11-year-old girl last seen in west Aurora on Tuesday';
+  const localized = vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(headline)})`);
+  assert.equal(localized, 'Menina de 11 anos desaparecida foi vista pela última vez na região oeste de Aurora na terça-feira');
+  assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline("What's a forensic sculptor? This cold case can tell you")`), 'O que é um escultor forense? Este caso não solucionado pode explicar');
+  assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify('Trumpiana: Con artist, draft dodger, fraud, special agent! - The American Bazaar')})`), 'Trumpiana: vigarista, evasor do recrutamento militar, fraudador e agente especial!');
+  const portugueseHeadline = 'Grande operação policial no Bayern de Munique termina: SEK domina homem em poste de iluminação';
+  assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(portugueseHeadline)})`), portugueseHeadline);
+  assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline('Unmatched headline')`), '');
 });
