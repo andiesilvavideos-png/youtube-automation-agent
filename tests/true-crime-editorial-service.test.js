@@ -23,6 +23,8 @@ test('selects a public RSS lead, creates a dossier and builds a ChatGPT handoff'
   assert.ok(selected.dossier.availableInformation.length >= 4);
   const prompt = await service.buildChatGPTHandoff(selected.id);
   assert.match(prompt, /português brasileiro/);
+  assert.match(prompt, /todos os títulos, subtítulos, títulos de Shorts/);
+  assert.match(prompt, /Não deixe títulos em inglês/);
   assert.match(prompt, /Não invente/);
   assert.match(prompt, /DOSSIÊ EDITORIAL/);
   const list = await service.list();
