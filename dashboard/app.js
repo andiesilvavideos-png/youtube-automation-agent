@@ -2524,6 +2524,10 @@ function localizeTrueCrimeHeadline(headline) {
     return 'O que é um escultor forense? Este caso não solucionado pode explicar';
   }
 
+  if (/^Trumpiana: Con artist, draft dodger, fraud, special agent! - The American Bazaar$/i.test(value)) {
+    return 'Trumpiana: vigarista, evasor do recrutamento militar, fraudador e agente especial!';
+  }
+
   // Headlines already written in Portuguese should remain unchanged.
   if (/\b(operação|policial|investigação|desaparecida|desaparecido|homem|mulher|criança|caso|crime|termina|domina|iluminação|munique|bayern|suspeito|polícia|mistério|fraude|golpe)\b/i.test(value)) {
     return value;
