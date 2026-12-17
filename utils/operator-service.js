@@ -182,6 +182,29 @@ class OperatorService {
         this.logger.warn(`Notification webhook failed: ${error.message}`);
       }
     }
+
+    const smtpConfigured = process.env.SMTP_HOST && process.env.SMTP_USER &&
+      process.env.SMTP_PASS && process.env.ALERT_EMAIL_TO;
+    if (smtpConfigured) {
+      try {
+        const nodemailer = require('nodemailer');
+        const port = Number(process.env.SMTP_PORT || 587);
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port,
+          secure: port === 465,
+          auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+        });
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || process.env.SMTP_USER,
+          to: process.env.ALERT_EMAIL_TO,
+          subject: `[YouTube Automation Agent] ${notification.title}`,
+          text: `${notification.title}\\n\\n${notification.message}\\n\\nTipo: ${notification.type || 'notification'}\\nNível: ${notification.level || 'info'}`
+        });
+      } catch (error) {
+        this.logger.error(`Email notification failed: ${error.message}`);
+      }
+    }
     return id;
   }
 }

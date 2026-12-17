@@ -38,6 +38,7 @@
     "googleapis": "^173.0.0",
     "inquirer": "^8.2.6",
     "node-cron": "^3.0.2",
+    "nodemailer": "^7.0.10",
     "openai": "^6.0.0",
     "playwright": "^1.54.2",
     "replicate": "^1.4.0",
