@@ -72,6 +72,10 @@
       }
     ],
     "language": "pt-BR",
+    "metadataLanguage": "pt-BR",
+    "titleLanguage": "pt-BR",
+    "onScreenTextLanguage": "pt-BR",
+    "localizeForeignSourceHeadlines": true,
     "generateThumbnail": true,
     "generateCaptions": true,
     "generateSeoMetadata": true
