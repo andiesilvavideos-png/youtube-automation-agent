@@ -707,6 +707,10 @@ class YouTubeAutomationAgent {
       });
     });
 
+    // No-paid-API local video studio: script cards + FFmpeg + zero-key TTS.
+    const { createManualStudioRouter } = require('./routes/manual-studio-routes');
+    this.app.use('/api/manual-studio', this.resolveWorkspaceMiddleware(), createManualStudioRouter({ dataRoot: this.dataRoot, protect: this.requireAPIKey() }));
+
     // Multi-Channel Command Center routes (portfolio, switcher, workspace creation, per-channel controls)
     this.app.use('/api/workspaces', createWorkspacesRouter(this, this.requireAPIKey()));
 

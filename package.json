@@ -41,10 +41,12 @@
     "replicate": "^1.4.0",
     "sharp": "^0.34.5",
     "sqlite3": "^5.1.6",
-    "winston": "^3.11.0"
+    "winston": "^3.11.0",
+    "node-edge-tts": "^1.2.12"
   },
   "optionalDependencies": {
-    "ffmpeg-static": "^5.2.0"
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",
