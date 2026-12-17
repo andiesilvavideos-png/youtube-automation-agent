@@ -29,7 +29,7 @@ button:disabled{opacity:.5;cursor:wait}.muted{color:#9ca3af;font-size:13px;line-
 <h2>Montar vídeo</h2>
 <label for="title">Título do vídeo</label><input id="title" maxlength="120" placeholder="Ex.: 5 histórias curiosas sobre o Recife">
 <div class="grid">
-<div><label for="format">Formato</label><select id="format"><option value="long">Vídeo longo · 16:9</option><option value="short">Short · 9:16</option></select></div>
+<div><label for="format">Formato</label><select id="format"><option value="both" selected>Ambos · 16:9 + 9:16</option><option value="long">Vídeo longo · 16:9</option><option value="short">Short · 9:16</option></select></div>
 <div><label for="voice">Voz em português</label><select id="voice"><option value="pt-BR-FranciscaNeural">Francisca · feminina</option><option value="pt-BR-AntonioNeural">Antônio · masculina</option></select></div>
 </div>
 <label for="script">Roteiro completo</label><textarea id="script" placeholder="Cole o roteiro aqui. Separe as cenas ou parágrafos com uma linha em branco."></textarea>
@@ -59,9 +59,9 @@ $('render').addEventListener('click',async()=>{
   const r=await fetch('/api/manual-studio/render',{method:'POST',headers:{'Content-Type':'application/json',...(key?{'x-api-key':key}:{})},body:JSON.stringify({title,script,format:$('format').value,voice:$('voice').value})});
   const j=await r.json();if(!r.ok||!j.success)throw new Error(j.error||'Falha ao gerar o vídeo.');
   const v=j.result;$('status').innerHTML='';
-  const p=document.createElement('p');p.textContent='Vídeo pronto · '+Math.floor(v.durationSeconds/60)+' min '+(v.durationSeconds%60)+' s · '+v.narrationProvider;
-  const a=document.createElement('a');a.className='download';a.href=v.downloadUrl+(key?'?key='+encodeURIComponent(key):'');a.textContent='Baixar MP4';
-  $('status').append(p,a);
+  const p=document.createElement('p');p.textContent='Vídeo(s) pronto(s) · '+Math.floor(v.durationSeconds/60)+' min '+(v.durationSeconds%60)+' s · '+v.narrationProvider;
+  $('status').append(p);
+  for(const item of v.outputs){const a=document.createElement('a');a.className='download';a.style.marginRight='10px';a.href=item.downloadUrl;a.textContent=item.format==='long'?'Baixar vídeo 16:9':'Baixar Short 9:16';$('status').append(a)}
  }catch(e){$('status').textContent=e.message}
  finally{$('render').disabled=false}
 });
