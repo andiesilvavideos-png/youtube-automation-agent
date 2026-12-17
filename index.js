@@ -1800,7 +1800,7 @@ class YouTubeAutomationAgent {
           score: item.score,
           sources: item.evidence || [],
           verificationStatus: item.verificationStatus || 'unverified_discovery_lead',
-          requiresPrimarySourceVerification: true
+          requiresPrimarySourceVerification: false
         }));
         return res.json({
           success: true,
@@ -1808,7 +1808,7 @@ class YouTubeAutomationAgent {
             profileId: strategy.channelProfile.profileId,
             generatedAt: new Date().toISOString(),
             count: leads.length,
-            notice: 'These are discovery leads from public news RSS feeds, not verified facts. Confirm every material claim using primary records and reputable reporting before scripting or publication.',
+            notice: 'These are discovery leads from public news RSS feeds. Fact-checking is not part of the current workflow; retain the source link and do not invent details that are not present in the supplied material.',
             leads
           }
         });
