@@ -1,7 +1,5 @@
 'use strict';
 
-const https = require('https');
-
 const CATEGORY_QUERIES = [
   { category: 'unsolved_crimes', pt: '"crime sem solução" OR "caso não solucionado" OR "cold case"', en: '"unsolved murder" OR "cold case"' },
   { category: 'police_investigations', pt: '"investigação policial" OR "operação policial" OR "inquérito"', en: '"police investigation" OR "criminal investigation"' },
