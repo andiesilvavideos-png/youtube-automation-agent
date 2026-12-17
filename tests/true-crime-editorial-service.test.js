@@ -51,3 +51,14 @@ test('rejects invalid source URLs and unknown dossier IDs', async t => {
   await assert.rejects(() => service.selectLead({ title: 'Unsafe', source: { url: 'javascript:alert(1)' } }));
   await assert.rejects(() => service.buildChatGPTHandoff('missing'));
 });
+
+test('localizes supported missing-child headlines for the Video Studio title fallback', async () => {
+  const vm = require('node:vm');
+  const app = await fs.readFile(path.join(__dirname, '../dashboard/app.js'), 'utf8');
+  const helper = app.match(/function localizeTrueCrimeHeadline\\(headline\\) \\{[\\s\\S]*?\\n\\}/);
+  assert.ok(helper, 'dashboard title localizer should exist');
+  const headline = 'Missing 11-year-old girl last seen in west Aurora on Tuesday';
+  const localized = vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(headline)})`);
+  assert.equal(localized, 'Menina de 11 anos desaparecida foi vista pela última vez em região oeste de Aurora na terça-feira');
+  assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline('Unmatched headline')`), '');
+});
