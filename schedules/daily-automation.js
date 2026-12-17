@@ -44,7 +44,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.processPublishQueue();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Analytics collection at 9:00 AM daily
@@ -53,7 +53,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.collectDailyAnalytics();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Weekly strategy review on Sundays at 8:00 AM
@@ -62,7 +62,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.weeklyStrategyReview();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Optimization tasks daily at 10:00 PM
@@ -71,7 +71,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.runDailyOptimization();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Database maintenance weekly on Saturdays at 3:00 AM
@@ -80,7 +80,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.databaseMaintenance();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Audience comment sync every 4 hours; the service's own taper decides which videos are due
@@ -89,7 +89,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.collectAudienceEngagement();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Collect controlled experiment evidence and advance only pre-approved arms.
@@ -98,7 +98,7 @@ class DailyAutomation {
         if (this.isEnabled) {
           await this.refreshGrowthExperiments();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Start all scheduled tasks
@@ -316,6 +316,7 @@ class DailyAutomation {
     } catch (error) {
       this.logger.error('Audience engagement sync failed:', error);
       await this.logAutomationEvent('audience_engagement_sync', 'error', { error: error.message });
+      await this.sendFailureNotification('Audience Engagement Sync', error);
     }
   }
 
@@ -329,6 +330,7 @@ class DailyAutomation {
     } catch (error) {
       this.logger.error('Growth experiment refresh failed:', error);
       await this.logAutomationEvent('growth_experiment_refresh', 'error', { error: error.message });
+      await this.sendFailureNotification('Growth Experiment Refresh', error);
     }
   }
 
@@ -366,6 +368,7 @@ class DailyAutomation {
       await this.logAutomationEvent('weekly_strategy_review', 'error', {
         error: error.message
       });
+      await this.sendFailureNotification('Weekly Strategy Review', error);
     }
   }
 
@@ -392,6 +395,7 @@ class DailyAutomation {
       await this.logAutomationEvent('daily_optimization', 'error', {
         error: error.message
       });
+      await this.sendFailureNotification('Daily Optimization', error);
     }
   }
 
@@ -423,6 +427,7 @@ class DailyAutomation {
       await this.logAutomationEvent('database_maintenance', 'error', {
         error: error.message
       });
+      await this.sendFailureNotification('Database Maintenance', error);
     }
   }
 

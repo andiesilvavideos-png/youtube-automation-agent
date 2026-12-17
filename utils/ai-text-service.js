@@ -102,6 +102,7 @@ class AITextService {
     this.defaultModel = null;
     this.providerName = null;
     const allowEnv = options.allowEnvFallback !== false;
+    this.allowPaidProviders = options.allowPaidProviders === true || process.env.ALLOW_PAID_APIS === 'true';
 
     this._init(credentials || {}, allowEnv);
   }
@@ -112,7 +113,9 @@ class AITextService {
     const model = credentials.aiProvider?.model;
     const customBaseURL = credentials.aiProvider?.baseURL;
 
-    if (provider && PROVIDERS[provider] && (apiKey || PROVIDERS[provider].local)) {
+    if (provider && PROVIDERS[provider] &&
+        (PROVIDERS[provider].local || this.allowPaidProviders) &&
+        (apiKey || PROVIDERS[provider].local)) {
       const preset = PROVIDERS[provider];
       const effectiveBaseURL = customBaseURL || (allowEnv && preset.baseURLEnvKey ? process.env[preset.baseURLEnvKey] : null) || preset.baseURL;
       return this._initOpenAICompatible(
@@ -122,7 +125,7 @@ class AITextService {
       );
     }
 
-    if (credentials.openai?.apiKey) {
+    if (this.allowPaidProviders && credentials.openai?.apiKey) {
       return this._initOpenAICompatible(
         PROVIDERS.openai,
         credentials.openai.apiKey,
@@ -130,7 +133,7 @@ class AITextService {
       );
     }
 
-    if (credentials.gemini?.apiKey) {
+    if (this.allowPaidProviders && credentials.gemini?.apiKey) {
       return this._initGemini(
         credentials.gemini.apiKey,
         credentials.gemini.model || (allowEnv ? (process.env.GEMINI_MODEL || process.env.AI_MODEL) : null)
@@ -139,6 +142,7 @@ class AITextService {
 
     if (allowEnv) {
       for (const [id, preset] of Object.entries(PROVIDERS)) {
+        if (!preset.local && !this.allowPaidProviders) continue;
         const envVal = process.env[preset.envKey];
         const localBaseVal = preset.local && preset.baseURLEnvKey ? process.env[preset.baseURLEnvKey] : null;
         if (envVal || localBaseVal) {
@@ -153,7 +157,7 @@ class AITextService {
         }
       }
 
-      if (process.env.GEMINI_API_KEY) {
+      if (this.allowPaidProviders && process.env.GEMINI_API_KEY) {
         return this._initGemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || process.env.AI_MODEL);
       }
     }

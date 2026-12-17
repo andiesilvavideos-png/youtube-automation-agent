@@ -284,6 +284,8 @@ class SystemTest {
   async testOperatorWorkflowAPI() {
     const { YouTubeAutomationAgent } = require('./index');
     const { OperatorService } = require('./utils/operator-service');
+    const savedApiKey = process.env.API_KEY;
+    delete process.env.API_KEY;
     const db = new Database();
     await db.initialize();
     let server;
@@ -370,6 +372,7 @@ class SystemTest {
       if (job) await db.executeQuery('DELETE FROM generation_jobs WHERE id = ?', [job.id]);
       if (learningRecommendation) await db.executeQuery('DELETE FROM learning_recommendations WHERE id = ?', [learningRecommendation.id]);
       await db.close();
+      if (savedApiKey === undefined) delete process.env.API_KEY; else process.env.API_KEY = savedApiKey;
     }
 
     this.logger.info('Operator workflow API test completed successfully');
@@ -2018,7 +2021,7 @@ class SystemTest {
     try {
       // #63: a thinking model that spends the whole budget on thoughts is retried
       // once with room for the answer, and the readiness probe budget fits thoughts.
-      const gemini = new AITextService({ gemini: { apiKey: 'test-key', model: 'gemini-3.8-flash' } });
+      const gemini = new AITextService({ gemini: { apiKey: 'test-key', model: 'gemini-3.8-flash' } }, { allowPaidProviders: true });
       const geminiCalls = [];
       gemini.gemini.models.generateContent = async request => {
         geminiCalls.push(request);
@@ -2103,7 +2106,7 @@ class SystemTest {
       }
 
       // #65: a failing image provider falls through to the next configured one.
-      const generator = new AIVideoGenerator({ openai: { apiKey: 'test-key' }, gemini: { apiKey: 'test-key' } });
+      const generator = new AIVideoGenerator({ openai: { apiKey: 'test-key' }, gemini: { apiKey: 'test-key' } }, { allowPaidProviders: true });
       let openAIAttempts = 0;
       generator.openai.images.generate = async () => {
         openAIAttempts++;
@@ -2528,7 +2531,8 @@ class SystemTest {
       silenceConfirmedAt: new Date().toISOString()
     };
     const agent = new PublishingSchedulingAgent({
-      updateScheduleEntry: async () => {}
+      updateScheduleEntry: async () => {},
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
 
     agent.publishQueue = [
@@ -2543,7 +2547,7 @@ class SystemTest {
       throw new Error('publishContent removed the wrong publish queue entries');
     }
 
-    const missingNarration = new PublishingSchedulingAgent({ updateScheduleEntry: async () => {} }, {});
+    const missingNarration = new PublishingSchedulingAgent({ updateScheduleEntry: async () => {}, getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] }) }, {});
     missingNarration.publishQueue = [{ productionId: 'prod-no-audio', status: 'scheduled', metadata: {} }];
     missingNarration.uploadToYouTube = async () => { throw new Error('Upload must not start without narration'); };
     let narrationPublishBlocked = false;
@@ -2567,7 +2571,8 @@ class SystemTest {
 
     let uncertainUpdates = [];
     const uncertain = new PublishingSchedulingAgent({
-      updateScheduleEntry: async entry => uncertainUpdates.push({ ...entry })
+      updateScheduleEntry: async entry => uncertainUpdates.push({ ...entry }),
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
     uncertain.publishQueue = [
       { id: 'schedule-uncertain', productionId: 'prod-uncertain', title: 'Uncertain', status: 'scheduled', metadata: { audio: intentionalAudio } }
@@ -2602,7 +2607,8 @@ class SystemTest {
     };
     const reconcile = new PublishingSchedulingAgent({
       getLatestScheduleEntry: async () => recorded,
-      updateScheduleEntry: async () => {}
+      updateScheduleEntry: async () => {},
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
     reconcile.youtube = {
       videos: {
@@ -2623,7 +2629,8 @@ class SystemTest {
     let deletedScheduleId = null;
     const scheduleActions = new PublishingSchedulingAgent({
       updateScheduleEntry: async () => {},
-      deleteScheduleEntry: async id => { deletedScheduleId = id; }
+      deleteScheduleEntry: async id => { deletedScheduleId = id; },
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
     scheduleActions.publishQueue = [{
       id: 'schedule-actions', productionId: 'prod-actions', title: 'Actions', status: 'scheduled',
@@ -2699,12 +2706,12 @@ class SystemTest {
       if (manager.getMissingCredentials().length !== 1) {
         throw new Error('A MiniMax video key was treated as an AI text provider');
       }
-      const geminiText = new AITextService({ gemini: { apiKey: 'gm-test' } });
+      const geminiText = new AITextService({ gemini: { apiKey: 'gm-test' } }, { allowPaidProviders: true });
       if (geminiText.providerName !== 'Google Gemini') {
         throw new Error('A MiniMax video key switched the text provider away from Gemini');
       }
       process.env.MINIMAX_TEXT_API_KEY = 'mm-text-test';
-      const minimaxText = new AITextService({});
+      const minimaxText = new AITextService({}, { allowPaidProviders: true });
       if (minimaxText.providerName !== 'MiniMax' || minimaxText.model !== PROVIDERS.minimax.defaultModel) {
         throw new Error('MINIMAX_TEXT_API_KEY did not select MiniMax text generation');
       }
@@ -2974,7 +2981,7 @@ class SystemTest {
     }
 
     try {
-      const geminiOnly = new AIVideoGenerator({ gemini: { apiKey: 'test-key' } });
+      const geminiOnly = new AIVideoGenerator({ gemini: { apiKey: 'test-key' } }, { allowPaidProviders: true });
       if (!geminiOnly.gemini) {
         throw new Error('Gemini media service was not initialized from gemini credentials');
       }
@@ -4407,6 +4414,8 @@ class SystemTest {
   async testFeedSimulatorReceiptsAndDemo() {
     const { YouTubeAutomationAgent } = require('./index');
     const { parseArgs } = require('./bin/cli');
+    const savedApiKey = process.env.API_KEY;
+    delete process.env.API_KEY;
 
     const parsedCli = parseArgs(['create', 'Why Concorde failed', '--short', '--recipe', 'faceless-history']);
     if (parsedCli.command !== 'create' || !parsedCli.flags.short || parsedCli.flags.recipe !== 'faceless-history') {
@@ -4469,7 +4478,9 @@ class SystemTest {
         if (!feedRes.success || !feedRes.result?.targetVideo) {
           throw new Error('GET /api/content/:id/feed-preview failed');
         }
+        process.env.API_KEY = 'demo-mode-test-key';
         const blockedPublish = await fetch(`${base}/publish/demo_prod_concorde`, { method: 'POST' });
+        delete process.env.API_KEY;
         if (blockedPublish.status !== 403) {
           throw new Error(`Demo mode must block live /publish with 403, got ${blockedPublish.status}`);
         }
@@ -4478,6 +4489,7 @@ class SystemTest {
       }
     } finally {
       await agent.shutdown();
+      if (savedApiKey === undefined) delete process.env.API_KEY; else process.env.API_KEY = savedApiKey;
       if (agent.demoAssetsDir) {
         const fs = require('fs').promises;
         await fs.rm(path.dirname(agent.demoAssetsDir), { recursive: true, force: true }).catch(() => {});

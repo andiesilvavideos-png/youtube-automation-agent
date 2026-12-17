@@ -791,9 +791,11 @@ class YouTubeAutomationAgent {
     });
 
     // Manual publish
-    this.app.post('/publish/:contentId', this.requireAPIKey(), async (req, res) => {
+    this.app.post('/publish/:contentId', (req, res, next) => {
+      if (this.demoMode) return res.status(403).json({ success: false, error: 'Publishing to YouTube is disabled in interactive demo mode' });
+      return this.requireAPIKey()(req, res, next);
+    }, async (req, res) => {
       try {
-        if (this.demoMode) return res.status(403).json({ success: false, error: 'Publishing to YouTube is disabled in interactive demo mode' });
         if (!this.agents.publishing) return res.status(503).json({ success: false, error: 'YouTube publishing is not configured' });
         const { contentId } = req.params;
         const bundle = await this.db.getProductionBundle(contentId);
@@ -2264,7 +2266,9 @@ class YouTubeAutomationAgent {
 
     // Step 6: Quality and approval gate
     return this.runGenerationStage(jobId, 'quality_review', 90, async () => {
-      const approvalRequired = await this.db.getSetting('approval_required') !== 'false';
+      const approvalRequired = profile?.publishing?.requiresManualApproval === false
+        ? false
+        : await this.db.getSetting('approval_required') !== 'false';
       const packagingExperiment = approvalRequired
         ? await this.preparePackagingExperiment(thumbnail, productionData, seoData, script)
         : null;

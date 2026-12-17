@@ -101,17 +101,39 @@ class PublishingSchedulingAgent {
   async publishContent(contentId, options = {}) {
     try {
       let productionBundle = null;
+      if (this.db.getProductionBundle) {
+        productionBundle = await this.db.getProductionBundle(contentId);
+        if (productionBundle && !['verified', 'not_required'].includes(productionBundle.provenance?.status || 'not_required')) {
+          const error = new Error('Publishing is blocked until every factual claim is supported or explicitly waived');
+          error.status = 409;
+          error.code = 'PROVENANCE_BLOCKED';
+          throw error;
+        }
+      }
       if (this.db.getLatestReadinessRun) {
         const readiness = await this.db.getLatestReadinessRun();
-        if (readiness?.status === 'failed') {
-          const failures = readiness.checks
-            .filter(check => check.blocking && check.status === 'failed')
-            .map(check => check.id);
-          const error = new Error(`Publishing is blocked by the production readiness gate. Fix ${failures.join(', ')} and run the check again.`);
+        const checks = Array.isArray(readiness?.checks) ? readiness.checks : [];
+        const requiredChecks = checks.filter(check => check.blocking);
+        const incomplete = requiredChecks.filter(check => check.status !== 'passed').map(check => check.id);
+        const completedAt = readiness?.completed_at || readiness?.completedAt || readiness?.created_at;
+        const completedTime = completedAt ? Date.parse(completedAt) : NaN;
+        const stale = !Number.isFinite(completedTime) || Date.now() - completedTime > 24 * 60 * 60 * 1000;
+        if (!readiness || readiness.status === 'unverified' || !requiredChecks.length || stale || incomplete.length) {
+          const reasons = [
+            !readiness ? 'no readiness run exists' : null,
+            stale ? 'readiness run is missing or older than 24 hours' : null,
+            incomplete.length ? `required checks not passed: ${incomplete.join(', ')}` : null
+          ].filter(Boolean);
+          const error = new Error(`Publishing is blocked by the production readiness gate: ${reasons.join('; ')}.`);
           error.status = 409;
           error.code = 'READINESS_BLOCKED';
           throw error;
         }
+      } else {
+        const error = new Error('Publishing is blocked because production readiness cannot be verified.');
+        error.status = 409;
+        error.code = 'READINESS_BLOCKED';
+        throw error;
       }
       if (this.db.getProductionBundle) {
         productionBundle = await this.db.getProductionBundle(contentId);

@@ -55,7 +55,7 @@
       "doNotTreatSearchPopularityAsProof": true,
       "discoveryProvider": "Google News public RSS",
       "discoveryMode": "lead_generation_only",
-      "primarySourceVerificationRequired": false
+      "primarySourceVerificationRequired": true
     }
   },
   "production": {

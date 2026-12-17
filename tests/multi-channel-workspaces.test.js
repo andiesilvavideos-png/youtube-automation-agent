@@ -88,6 +88,8 @@ async function testMultiChannelMigrationAndIsolation() {
   const ok = await agent.initialize();
   if (!ok) throw new Error('Multi-channel agent failed to initialize over legacy single-channel data');
 
+  const savedApiKey = process.env.API_KEY;
+  delete process.env.API_KEY;
   const server = await new Promise(resolve => {
     const s = agent.app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -227,6 +229,7 @@ async function testMultiChannelMigrationAndIsolation() {
   } finally {
     await new Promise(resolve => server.close(resolve));
     await agent.shutdown();
+    if (savedApiKey === undefined) delete process.env.API_KEY; else process.env.API_KEY = savedApiKey;
     await fs.rm(rootDir, { recursive: true, force: true }).catch(() => {});
   }
 }

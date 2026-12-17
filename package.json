@@ -27,7 +27,8 @@
     "credentials:setup": "node utils/credential-manager.js setup",
     "lint": "eslint .",
     "test:true-crime-research": "node --test tests/true-crime-research-service.test.js",
-    "test:true-crime-editorial": "node --test tests/true-crime-editorial-service.test.js"
+    "test:true-crime-editorial": "node --test tests/true-crime-editorial-service.test.js",
+    "test:safety-policy": "node --test tests/zero-cost-readiness-policy.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.9.0",
