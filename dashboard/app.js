@@ -2515,7 +2515,8 @@ function localizeTrueCrimeHeadline(headline) {
     .replace(/^east\\s+/i, 'região leste de ')
     .replace(/^north\\s+/i, 'região norte de ')
     .replace(/^south\\s+/i, 'região sul de ');
-  return `${people[subject.toLowerCase()]} de ${age} anos desaparecida foi vista pela última vez em ${location} na ${days[rawDay.toLowerCase()]}`;
+  const locationPhrase = location.startsWith('região ') ? `na ${location}` : `em ${location}`;
+  return `${people[subject.toLowerCase()]} de ${age} anos desaparecida foi vista pela última vez ${locationPhrase} na ${days[rawDay.toLowerCase()]}`;
 }
 
 function renderTrueCrimeEditorial() {
