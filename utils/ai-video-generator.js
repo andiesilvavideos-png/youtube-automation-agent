@@ -928,7 +928,7 @@ class AIVideoGenerator {
     } else {
       zoompan = `zoompan=z='1.06':x='(iw-iw/zoom)*(on/${safeFrames})':y='ih/2-(ih/zoom/2)':d=${safeFrames}:s=${width}x${height}:fps=30`;
     }
-    return `[${inputIndex}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},${zoompan},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[s${inputIndex}]`;
+    return `[${inputIndex}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},${zoompan},fps=30,settb=AVTB,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[s${inputIndex}]`;
   }
 
   async renderSlidesToVideo(stills, totalDuration, videoPath, options = {}) {
@@ -1005,12 +1005,17 @@ class AIVideoGenerator {
       return videoPath;
     }
 
-    // Chain crossfades: transition k starts fade seconds before slide k ends
-    let prev = '[0:v]';
+    // Normalize every still to the same constant frame rate and time base before xfade.
+    for (let i = 0; i < stills.length; i++) {
+      filters.push(`[${i}:v]fps=30,settb=AVTB,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[x${i}]`);
+    }
+
+    // Chain crossfades: transition k starts fade seconds before slide k ends.
+    let prev = '[x0]';
     for (let i = 1; i < stills.length; i++) {
       const out = `[v${i}]`;
       const offset = (i * (perSlide - fade)).toFixed(2);
-      filters.push(`${prev}[${i}:v]xfade=transition=fade:duration=${fade}:offset=${offset}${out}`);
+      filters.push(`${prev}[x${i}]xfade=transition=fade:duration=${fade}:offset=${offset}${out}`);
       prev = out;
     }
     filters.push(`${prev}format=yuv420p[vfinal]`);
