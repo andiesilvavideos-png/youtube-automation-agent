@@ -93,7 +93,7 @@ function createManualStudioRouter({ dataRoot, protect }) {
     const workDir = path.join(root, id);
     try {
       await fs.mkdir(workDir, { recursive: true });
-      const paragraphs = script.split(/\\n{2,}/).map(s => s.trim()).filter(Boolean);
+      const paragraphs = script.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
       const chunks = paragraphs.length ? paragraphs : [script.trim()];
       const scenes = [title.trim(), ...chunks].slice(0, 24);
 
@@ -131,7 +131,7 @@ function createManualStudioRouter({ dataRoot, protect }) {
         }
 
         const concatFile = path.join(workDir, `concat_${currentFormat}.txt`);
-        await fs.writeFile(concatFile, segments.map(file => `file '${file.replace(/'/g, "'\\''")}'`).join('\\n'));
+        await fs.writeFile(concatFile, segments.map(file => `file '${file.replace(/'/g, "'\\''")}'`).join('\n'));
         const output = path.join(workDir, `${id}_${currentFormat}.mp4`);
         await execFileAsync('ffmpeg', [
           '-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-i', narration,
