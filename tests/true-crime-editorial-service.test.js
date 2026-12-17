@@ -55,7 +55,7 @@ test('rejects invalid source URLs and unknown dossier IDs', async t => {
 test('localizes supported missing-child headlines for the Video Studio title fallback', async () => {
   const vm = require('node:vm');
   const app = await fs.readFile(path.join(__dirname, '../dashboard/app.js'), 'utf8');
-  const helper = app.match(/function localizeTrueCrimeHeadline\\(headline\\) \\{[\\s\\S]*?\\n\\}/);
+  const helper = app.match(/function localizeTrueCrimeHeadline\(headline\) \{[\s\S]*?\n\}/);
   assert.ok(helper, 'dashboard title localizer should exist');
   const headline = 'Missing 11-year-old girl last seen in west Aurora on Tuesday';
   const localized = vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(headline)})`);
