@@ -7,6 +7,8 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const sharp = require('sharp');
 const { EdgeTTS } = require('node-edge-tts');
+const ffmpegPath = require('ffmpeg-static');
+const ffprobePath = require('ffprobe-static');
 
 const execFileAsync = promisify(execFile);
 const MAX_SCRIPT_CHARS = 50000;
@@ -66,7 +68,9 @@ function createManualStudioRouter({ dataRoot, protect }) {
       ffmpeg: ['-version'], ffprobe: ['-version']
     })) {
       try {
-        await execFileAsync(name, args, { timeout: 5000 });
+        const binary = name === 'ffmpeg' ? ffmpegPath : ffprobePath;
+        if (!binary) throw new Error(`${name} binary unavailable`);
+        await execFileAsync(binary, args, { timeout: 5000 });
         checks[name] = true;
       } catch { checks[name] = false; }
     }
@@ -103,7 +107,7 @@ function createManualStudioRouter({ dataRoot, protect }) {
       });
       await tts.ttsPromise(script.trim(), narration);
 
-      const probe = await execFileAsync('ffprobe', [
+      const probe = await execFileAsync(ffprobePath, [
         '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', narration
       ]);
       const audioDuration = Number(probe.stdout.trim());
@@ -123,7 +127,7 @@ function createManualStudioRouter({ dataRoot, protect }) {
           await sharp(Buffer.from(sceneSvg(heading, body, width, height, i, scenes.length)))
             .png().toFile(imagePath);
           const segment = path.join(workDir, `segment_${currentFormat}_${String(i).padStart(2, '0')}.mp4`);
-          await execFileAsync('ffmpeg', [
+          await execFileAsync(ffmpegPath, [
             '-y', '-loop', '1', '-framerate', '30', '-i', imagePath, '-t', String(perScene),
             '-vf', `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},format=yuv420p`,
             '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', segment
