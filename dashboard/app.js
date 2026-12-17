@@ -2501,22 +2501,35 @@ async function loadTrueCrimeEditorial() {
 
 function localizeTrueCrimeHeadline(headline) {
   const value = String(headline || '').trim();
-  const missingPerson = value.match(/^Missing (\d+)-year-old (girl|boy|child) last seen in (.+?) on (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/i);
-  if (!missingPerson) return '';
+  if (!value) return '';
 
-  const [, age, subject, rawLocation, rawDay] = missingPerson;
-  const people = { girl: 'Menina', boy: 'Menino', child: 'Criança' };
-  const days = {
-    monday: 'segunda-feira', tuesday: 'terça-feira', wednesday: 'quarta-feira',
-    thursday: 'quinta-feira', friday: 'sexta-feira', saturday: 'sábado', sunday: 'domingo'
-  };
-  const location = rawLocation
-    .replace(/^west\s+/i, 'região oeste de ')
-    .replace(/^east\s+/i, 'região leste de ')
-    .replace(/^north\s+/i, 'região norte de ')
-    .replace(/^south\s+/i, 'região sul de ');
-  const locationPhrase = location.startsWith('região ') ? `na ${location}` : `em ${location}`;
-  return `${people[subject.toLowerCase()]} de ${age} anos desaparecida foi vista pela última vez ${locationPhrase} na ${days[rawDay.toLowerCase()]}`;
+  const missingPerson = value.match(/^Missing (\d+)-year-old (girl|boy|child) last seen in (.+?) on (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/i);
+  if (missingPerson) {
+    const [, age, subject, rawLocation, rawDay] = missingPerson;
+    const people = { girl: 'Menina', boy: 'Menino', child: 'Criança' };
+    const days = {
+      monday: 'segunda-feira', tuesday: 'terça-feira', wednesday: 'quarta-feira',
+      thursday: 'quinta-feira', friday: 'sexta-feira', saturday: 'sábado', sunday: 'domingo'
+    };
+    const location = rawLocation
+      .replace(/^west\s+/i, 'região oeste de ')
+      .replace(/^east\s+/i, 'região leste de ')
+      .replace(/^north\s+/i, 'região norte de ')
+      .replace(/^south\s+/i, 'região sul de ');
+    const locationPhrase = location.startsWith('região ') ? `na ${location}` : `em ${location}`;
+    return `${people[subject.toLowerCase()]} de ${age} anos desaparecida foi vista pela última vez ${locationPhrase} na ${days[rawDay.toLowerCase()]}`;
+  }
+
+  if (/^What's a forensic sculptor\? This cold case can tell you$/i.test(value)) {
+    return 'O que é um escultor forense? Este caso não solucionado pode explicar';
+  }
+
+  // Headlines already written in Portuguese should remain unchanged.
+  if (/\b(operação|policial|investigação|desaparecida|desaparecido|homem|mulher|criança|caso|crime|termina|domina|iluminação|munique|bayern|suspeito|polícia|mistério|fraude|golpe)\b/i.test(value)) {
+    return value;
+  }
+
+  return '';
 }
 
 function renderTrueCrimeEditorial() {
