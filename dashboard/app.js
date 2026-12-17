@@ -1777,6 +1777,21 @@ document.addEventListener('click', async event => {
     return;
   }
 
+  const openTrueCrimeStudio = event.target.closest('[data-open-true-crime-studio]');
+  if (openTrueCrimeStudio) {
+    const id = openTrueCrimeStudio.dataset.openTrueCrimeStudio;
+    const item = ui.trueCrimeSelected.find(entry => entry.id === id);
+    const field = document.querySelector(`[data-true-crime-script="${CSS.escape(id)}"]`);
+    const script = String(field?.value || item?.script?.text || '').trim();
+    if (script.length < 80) {
+      showToast('Cole primeiro um roteiro completo do ChatGPT.', 'error');
+      return;
+    }
+    localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({ title: item?.title || 'Documentário True Crime', script, format: 'both' }));
+    window.open('/manual-studio.html', '_blank', 'noopener');
+    return;
+  }
+
   const saveTrueCrimeScript = event.target.closest('[data-save-true-crime-script]');
   if (saveTrueCrimeScript) {
     const id = saveTrueCrimeScript.dataset.saveTrueCrimeScript;
@@ -2493,7 +2508,7 @@ function renderTrueCrimeEditorial() {
       <p>${escapeHTML(item.dossier?.summary || 'Initial dossier')}</p>
       <div class="research-card-bottom"><a class="source-link" href="${escapeHTML(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a><button type="button" class="button primary" data-copy-true-crime-prompt="${escapeHTML(item.id)}">Copy ChatGPT script prompt</button></div>
       <label class="research-script-label"><span>Paste the script returned by ChatGPT</span><textarea data-true-crime-script="${escapeHTML(item.id)}" rows="8" placeholder="Paste the complete documentary script and Shorts here…">${escapeHTML(item.script?.text || '')}</textarea></label>
-      <div class="research-card-bottom"><button type="button" class="button secondary" data-save-true-crime-script="${escapeHTML(item.id)}">Save script draft</button><small>${item.script?.savedAt ? `Saved ${escapeHTML(formatDate(item.script.savedAt))}` : 'Not saved yet'}</small></div>
+      <div class="research-card-bottom"><button type="button" class="button secondary" data-save-true-crime-script="${escapeHTML(item.id)}">Save script draft</button><button type="button" class="button primary" data-open-true-crime-studio="${escapeHTML(item.id)}">Open in Video Studio</button><small>${item.script?.savedAt ? `Saved ${escapeHTML(formatDate(item.script.savedAt))}` : 'Not saved yet'}</small></div>
     </article>
   `).join('');
 }
