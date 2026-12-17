@@ -104,8 +104,8 @@
     "publishingCadence": "defined_scheduleDaysAndTimes_pending",
     "runtimeIntegration": "implemented_pending_local_validation",
     "researchAutomation": "public_rss_discovery_implemented_pending_live_feed_validation",
-    "chatgptAssistedScriptHandoff": "pending",
-    "longAndShortProduction": "existing_capabilities_to_validate",
+    "chatgptAssistedScriptHandoff": "implemented_pending_local_validation",
+    "longAndShortProduction": "manual_studio_handoff_implemented_pending_local_validation",
     "automaticYoutubePublishing": "requires_oauth_and_schedule_validation"
   }
 }
