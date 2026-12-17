@@ -8,6 +8,7 @@ const { Logger } = require('./utils/logger');
 const { Database } = require('./database/db');
 const { CredentialManager } = require('./utils/credential-manager');
 const { ContentStrategyAgent } = require('./agents/content-strategy-agent');
+const { TrueCrimeEditorialService } = require('./services/true-crime-editorial-service');
 const { ScriptWriterAgent } = require('./agents/script-writer-agent');
 const { ThumbnailDesignerAgent } = require('./agents/thumbnail-designer-agent');
 const { SEOOptimizerAgent } = require('./agents/seo-optimizer-agent');
@@ -49,7 +50,7 @@ const WORKSPACE_SCOPED_PROPS = [
   'activation', 'telemetry', 'readiness', 'recovery', 'provenance', 'scenes',
   'shorts', 'engagement', 'experiments', 'discoverability', 'exportPack',
   'receipts', 'feedSimulator', 'radar', 'localization', 'scheduler',
-  'setupRequired', 'localOnlyMode'
+  'setupRequired', 'localOnlyMode', 'trueCrimeEditorial'
 ];
 
 function createEmptyWorkspaceContext(id = 'default', meta = null, paths = null) {
@@ -80,7 +81,8 @@ function createEmptyWorkspaceContext(id = 'default', meta = null, paths = null) 
     localization: null,
     scheduler: null,
     setupRequired: false,
-    localOnlyMode: false
+    localOnlyMode: false,
+    trueCrimeEditorial: null
   };
 }
 const { version } = require('./package.json');
@@ -293,6 +295,7 @@ class YouTubeAutomationAgent {
       this.logger.info(`Initializing workspace "${entry.id}" (${paths.dbPath})...`);
       ctx.db = new Database({ dbPath: paths.dbPath });
       await ctx.db.initialize();
+      ctx.trueCrimeEditorial = new TrueCrimeEditorialService({ dataDir: paths.dataDir });
       await ctx.db.markInterruptedJobs();
       ctx.recovery = new GenerationRecoveryService(ctx.db, {
         logger: this.logger,
@@ -1737,6 +1740,46 @@ class YouTubeAutomationAgent {
         return res.json({ success: true, result: brief });
       } catch (error) {
         return res.status(error.status || 400).json({ success: false, error: error.message });
+      }
+    });
+
+    // ── True Crime editorial selection, dossiers and ChatGPT handoff ─────
+    this.app.get('/api/true-crime/editorial', protect, async (_req, res) => {
+      try {
+        if (!this.trueCrimeEditorial) return res.status(409).json({ success: false, error: 'True Crime editorial workspace is unavailable' });
+        return res.json({ success: true, result: await this.trueCrimeEditorial.list() });
+      } catch (error) {
+        return res.status(500).json({ success: false, error: error.message });
+      }
+    });
+
+    this.app.post('/api/true-crime/select', protect, async (req, res) => {
+      try {
+        if (!this.trueCrimeEditorial) return res.status(409).json({ success: false, error: 'True Crime editorial workspace is unavailable' });
+        const item = await this.trueCrimeEditorial.selectLead(req.body?.lead);
+        return res.status(201).json({ success: true, result: item });
+      } catch (error) {
+        return res.status(400).json({ success: false, error: error.message });
+      }
+    });
+
+    this.app.get('/api/true-crime/editorial/:id/prompt', protect, async (req, res) => {
+      try {
+        if (!this.trueCrimeEditorial) return res.status(409).json({ success: false, error: 'True Crime editorial workspace is unavailable' });
+        const prompt = await this.trueCrimeEditorial.buildChatGPTHandoff(req.params.id);
+        return res.json({ success: true, result: { prompt } });
+      } catch (error) {
+        return res.status(404).json({ success: false, error: error.message });
+      }
+    });
+
+    this.app.post('/api/true-crime/editorial/:id/script', protect, async (req, res) => {
+      try {
+        if (!this.trueCrimeEditorial) return res.status(409).json({ success: false, error: 'True Crime editorial workspace is unavailable' });
+        const item = await this.trueCrimeEditorial.saveScript(req.params.id, req.body?.script);
+        return res.json({ success: true, result: item });
+      } catch (error) {
+        return res.status(400).json({ success: false, error: error.message });
       }
     });
 
