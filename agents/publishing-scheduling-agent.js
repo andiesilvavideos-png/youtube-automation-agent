@@ -101,6 +101,15 @@ class PublishingSchedulingAgent {
   async publishContent(contentId, options = {}) {
     try {
       let productionBundle = null;
+      if (this.db.getProductionBundle) {
+        productionBundle = await this.db.getProductionBundle(contentId);
+        if (productionBundle && !['verified', 'not_required'].includes(productionBundle.provenance?.status || 'not_required')) {
+          const error = new Error('Publishing is blocked until every factual claim is supported or explicitly waived');
+          error.status = 409;
+          error.code = 'PROVENANCE_BLOCKED';
+          throw error;
+        }
+      }
       if (this.db.getLatestReadinessRun) {
         const readiness = await this.db.getLatestReadinessRun();
         const checks = Array.isArray(readiness?.checks) ? readiness.checks : [];
