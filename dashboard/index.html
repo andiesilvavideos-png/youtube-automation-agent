@@ -256,7 +256,7 @@
           <article class="stat"><span>Discovered leads</span><strong id="true-crime-total">—</strong><small>Current research batch</small></article>
           <article class="stat"><span>Categories</span><strong id="true-crime-categories">—</strong><small>Editorial coverage</small></article>
           <article class="stat"><span>Coverage</span><strong>BR + INTL</strong><small>Brazil and international</small></article>
-          <article class="stat"><span>Verification</span><strong>Required</strong><small>Before scripting or publishing</small></article>
+          <article class="stat"><span>Editorial workflow</span><strong>Assisted</strong><small>Dossier + ChatGPT prompt</small></article>
         </div>
         <div class="panel research-toolbar">
           <label><span>Category</span><select id="true-crime-category">
@@ -275,8 +275,12 @@
           <label class="research-search"><span>Search leads</span><input id="true-crime-search" type="search" placeholder="Search titles or publishers"></label>
         </div>
         <p id="true-crime-meta" class="panel-note" role="status">Open this section to load the latest public RSS leads.</p>
-        <div id="true-crime-warning" class="callout">Discovery only: headlines are not verified facts. Confirm names, dates, allegations and case status with primary sources before creating a script.</div>
+        <div id="true-crime-warning" class="callout">As pautas são referências iniciais de notícias públicas. O sistema não executa fact-check nesta etapa; use o material disponível como ponto de partida e não invente detalhes ausentes.</div>
         <div id="true-crime-list" class="research-grid"></div>
+        <div class="section-intro" style="margin-top:28px">
+          <div><p class="eyebrow">EDITORIAL WORKFLOW</p><h2>Selected cases &amp; dossiers</h2><p>Selecione uma pauta para criar um dossiê inicial e copiar um prompt para o ChatGPT.</p></div>
+        </div>
+        <div id="true-crime-selected-list" class="research-grid"></div>
       </section>
 
       <section id="calendar-view" class="view">
