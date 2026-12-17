@@ -86,7 +86,7 @@ async function testTTSOrderedFallbackAndRetirementHint() {
         openai: { apiKey: 'sk-test-retired' },
         localTts: { baseURL: 'http://127.0.0.1:19999/v1', voice: 'af_heart', model: 'kokoro' }
       },
-      { db }
+      { db, allowPaidProviders: true }
     );
 
     let capturedSpokenInput = null;
@@ -201,7 +201,7 @@ async function testSecurityStudioSettingsAndSSE() {
 
     const putRes = await fetch(`${base}/api/settings`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(process.env.API_KEY ? { 'x-api-key': process.env.API_KEY } : {}) },
       body: JSON.stringify({
         tts_provider: 'gemini',
         tts_voice: 'Kore',
