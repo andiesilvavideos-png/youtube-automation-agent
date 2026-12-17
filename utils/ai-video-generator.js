@@ -76,6 +76,7 @@ class AIVideoGenerator {
     this.logger = new Logger('AIVideoGenerator');
     const resolvedCredentials = credentials?.credentials || credentials || {};
     this.db = options.db || null;
+    this.allowPaidProviders = options.allowPaidProviders === true || process.env.ALLOW_PAID_APIS === 'true';
     this.getMediaDuration = options.getMediaDuration || getMediaDuration;
     this.lastVideoResult = null;
     this.lastNarrationResult = null;
@@ -84,14 +85,14 @@ class AIVideoGenerator {
     const openaiKey = resolvedCredentials.openai?.apiKey || process.env.OPENAI_API_KEY;
     const replicateKey = resolvedCredentials.replicate?.apiKey || process.env.REPLICATE_API_TOKEN || process.env.REPLICATE_API_KEY;
     
-    if (openaiKey) {
+    if (openaiKey && this.allowPaidProviders) {
       this.openai = new OpenAI({ apiKey: openaiKey });
       this.logger.info('OpenAI service initialized');
     } else {
       this.logger.warn('OpenAI API key not found - AI features will be simulated');
     }
     
-    if (replicateKey) {
+    if (replicateKey && this.allowPaidProviders) {
       this.replicate = new Replicate({ auth: replicateKey });
       this.logger.info('Replicate service initialized');
     } else {
@@ -100,7 +101,7 @@ class AIVideoGenerator {
 
     // Gemini media generation (images + native TTS) — free-tier alternative to OpenAI
     const geminiKey = resolvedCredentials.gemini?.apiKey || process.env.GEMINI_API_KEY;
-    if (geminiKey) {
+    if (geminiKey && this.allowPaidProviders) {
       try {
         const { GoogleGenAI } = require('@google/genai');
         this.gemini = new GoogleGenAI({ apiKey: geminiKey });
@@ -213,18 +214,15 @@ class AIVideoGenerator {
       });
     }
 
+    const eligiblePool = this.allowPaidProviders ? pool : pool.filter(item => item.localFree);
     const pref = String(preferred || 'auto').toLowerCase();
-    if (pref === 'local') {
-      const localFirst = pool.filter(item => item.localFree);
-      const rest = pool.filter(item => !item.localFree);
-      return [...localFirst, ...rest];
-    }
+    if (pref === 'local') return eligiblePool;
     if (pref && pref !== 'auto') {
-      const chosen = pool.filter(item => item.id === pref);
-      const rest = pool.filter(item => item.id !== pref);
+      const chosen = eligiblePool.filter(item => item.id === pref);
+      const rest = eligiblePool.filter(item => item.id !== pref);
       return [...chosen, ...rest];
     }
-    return pool;
+    return eligiblePool;
   }
 
   describeTTSError(providerId, model, error) {
