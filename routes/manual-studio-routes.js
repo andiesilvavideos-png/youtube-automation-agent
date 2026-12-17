@@ -85,28 +85,17 @@ function createManualStudioRouter({ dataRoot, protect }) {
     if (typeof script !== 'string' || script.trim().length < 80 || script.length > MAX_SCRIPT_CHARS) {
       return res.status(400).json({ success: false, error: 'O roteiro deve ter entre 80 e 50.000 caracteres.' });
     }
-    if (!['long', 'short'].includes(format)) {
-      return res.status(400).json({ success: false, error: 'Formato inválido. Use long ou short.' });
+    if (!['long', 'short', 'both'].includes(format)) {
+      return res.status(400).json({ success: false, error: 'Formato inválido. Use long, short ou both.' });
     }
 
     const id = `video_${Date.now()}`;
     const workDir = path.join(root, id);
     try {
       await fs.mkdir(workDir, { recursive: true });
-      const paragraphs = script.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+      const paragraphs = script.split(/\\n{2,}/).map(s => s.trim()).filter(Boolean);
       const chunks = paragraphs.length ? paragraphs : [script.trim()];
-      const width = format === 'short' ? 1080 : 1920;
-      const height = format === 'short' ? 1920 : 1080;
       const scenes = [title.trim(), ...chunks].slice(0, 24);
-      const images = [];
-      for (let i = 0; i < scenes.length; i++) {
-        const heading = i === 0 ? title.trim() : `Parte ${i}`;
-        const body = i === 0 ? 'Uma história em imagens, texto e narração.' : scenes[i];
-        const imagePath = path.join(workDir, `scene_${String(i).padStart(2, '0')}.png`);
-        await sharp(Buffer.from(sceneSvg(heading, body, width, height, i, scenes.length)))
-          .png().toFile(imagePath);
-        images.push(imagePath);
-      }
 
       const narration = path.join(workDir, 'narration.mp3');
       await execFileAsync('python3', [
@@ -118,32 +107,48 @@ function createManualStudioRouter({ dataRoot, protect }) {
       ]);
       const audioDuration = Number(probe.stdout.trim());
       if (!Number.isFinite(audioDuration) || audioDuration <= 0) throw new Error('Não foi possível medir a narração gerada.');
-      const perScene = audioDuration / images.length;
-      const segments = [];
-      for (let i = 0; i < images.length; i++) {
-        const segment = path.join(workDir, `segment_${String(i).padStart(2, '0')}.mp4`);
-        await execFileAsync('ffmpeg', [
-          '-y', '-loop', '1', '-framerate', '30', '-i', images[i], '-t', String(perScene),
-          '-vf', `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},format=yuv420p`,
-          '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', segment
-        ], { timeout: 120000, maxBuffer: 1024 * 1024 * 4 });
-        segments.push(segment);
-      }
+      const perScene = audioDuration / scenes.length;
+      const formats = format === 'both' ? ['long', 'short'] : [format];
+      const outputs = [];
 
-      const concatFile = path.join(workDir, 'concat.txt');
-      await fs.writeFile(concatFile, segments.map(file => `file '${file.replace(/'/g, "'\\''")}'`).join('\n'));
-      const output = path.join(workDir, `${id}_${format}.mp4`);
-      await execFileAsync('ffmpeg', [
-        '-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-i', narration,
-        '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac',
-        '-b:a', '192k', '-shortest', '-movflags', '+faststart', output
-      ], { timeout: 240000, maxBuffer: 1024 * 1024 * 4 });
+      for (const currentFormat of formats) {
+        const width = currentFormat === 'short' ? 1080 : 1920;
+        const height = currentFormat === 'short' ? 1920 : 1080;
+        const segments = [];
+        for (let i = 0; i < scenes.length; i++) {
+          const heading = i === 0 ? title.trim() : `Parte ${i}`;
+          const body = i === 0 ? 'Uma história em imagens, texto e narração.' : scenes[i];
+          const imagePath = path.join(workDir, `scene_${currentFormat}_${String(i).padStart(2, '0')}.png`);
+          await sharp(Buffer.from(sceneSvg(heading, body, width, height, i, scenes.length)))
+            .png().toFile(imagePath);
+          const segment = path.join(workDir, `segment_${currentFormat}_${String(i).padStart(2, '0')}.mp4`);
+          await execFileAsync('ffmpeg', [
+            '-y', '-loop', '1', '-framerate', '30', '-i', imagePath, '-t', String(perScene),
+            '-vf', `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},format=yuv420p`,
+            '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', segment
+          ], { timeout: 120000, maxBuffer: 1024 * 1024 * 4 });
+          segments.push(segment);
+        }
+
+        const concatFile = path.join(workDir, `concat_${currentFormat}.txt`);
+        await fs.writeFile(concatFile, segments.map(file => `file '${file.replace(/'/g, "'\\''")}'`).join('\\n'));
+        const output = path.join(workDir, `${id}_${currentFormat}.mp4`);
+        await execFileAsync('ffmpeg', [
+          '-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-i', narration,
+          '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac',
+          '-b:a', '192k', '-shortest', '-movflags', '+faststart', output
+        ], { timeout: 240000, maxBuffer: 1024 * 1024 * 4 });
+        outputs.push({
+          format: currentFormat,
+          fileName: path.basename(output),
+          downloadUrl: `/api/manual-studio/download/${id}/${path.basename(output)}`
+        });
+      }
 
       return res.json({
         success: true,
         result: {
-          id, title: title.trim(), format, durationSeconds: Math.round(audioDuration),
-          fileName: path.basename(output), downloadUrl: `/api/manual-studio/download/${id}/${path.basename(output)}`,
+          id, title: title.trim(), format, durationSeconds: Math.round(audioDuration), outputs,
           narrationProvider: 'Microsoft Edge TTS (sem chave de API)',
           visualStyle: 'cartões gráficos com gradientes e texto; sem imagens geradas por IA'
         }
