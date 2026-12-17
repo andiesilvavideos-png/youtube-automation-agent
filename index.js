@@ -791,9 +791,11 @@ class YouTubeAutomationAgent {
     });
 
     // Manual publish
-    this.app.post('/publish/:contentId', this.requireAPIKey(), async (req, res) => {
+    this.app.post('/publish/:contentId', (req, res, next) => {
+      if (this.demoMode) return res.status(403).json({ success: false, error: 'Publishing to YouTube is disabled in interactive demo mode' });
+      return this.requireAPIKey()(req, res, next);
+    }, async (req, res) => {
       try {
-        if (this.demoMode) return res.status(403).json({ success: false, error: 'Publishing to YouTube is disabled in interactive demo mode' });
         if (!this.agents.publishing) return res.status(503).json({ success: false, error: 'YouTube publishing is not configured' });
         const { contentId } = req.params;
         const bundle = await this.db.getProductionBundle(contentId);
