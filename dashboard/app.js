@@ -2384,7 +2384,7 @@ function renderTrueCrimeResearch() {
   }
   list.innerHTML = filtered.map(lead => {
     const source = lead.sources?.[0] || {};
-    const url = /^https?:\\/\\//i.test(source.url || '') ? source.url : '';
+    const url = /^https?:\/\//i.test(source.url || '') ? source.url : '';
     const categoryLabel = TRUE_CRIME_CATEGORY_LABELS[lead.category] || label(lead.category);
     const date = source.publishedAt ? formatDate(source.publishedAt, false) : 'Date unavailable';
     return `<article class="panel research-card">
