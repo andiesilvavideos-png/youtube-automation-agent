@@ -25,7 +25,8 @@
     "agent:publishing": "node agents/publishing-scheduling-agent.js",
     "agent:analytics": "node agents/analytics-optimization-agent.js",
     "credentials:setup": "node utils/credential-manager.js setup",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test:true-crime-research": "node --test tests/true-crime-research-service.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.9.0",
