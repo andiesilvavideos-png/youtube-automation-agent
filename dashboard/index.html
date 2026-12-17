@@ -59,6 +59,7 @@
         <a class="nav-item" href="/manual-studio.html"><svg class="icon" aria-hidden="true"><use href="#i-pipeline"/></svg><span>Local Video Studio</span></a>
         <p class="sidebar-label">Insights</p>
         <button class="nav-item" data-view="radar"><svg class="icon" aria-hidden="true"><use href="#i-radar"/></svg><span>Outlier radar</span><b id="radar-badge" class="badge hidden"></b></button>
+        <button class="nav-item" data-view="true_crime_research"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>True Crime research</span></button>
         <button class="nav-item" data-view="analytics"><svg class="icon" aria-hidden="true"><use href="#i-analytics"/></svg><span>Analytics</span></button>
         <button class="nav-item" data-view="engagement"><svg class="icon" aria-hidden="true"><use href="#i-engagement"/></svg><span>Engagement</span></button>
         <p class="sidebar-label">Manage</p>
@@ -242,6 +243,40 @@
         </form>
         <div id="radar-notes" class="callout hidden"></div>
         <div id="radar-list" class="radar-grid"></div>
+      </section>
+
+      <section id="true_crime_research-view" class="view">
+        <div class="section-intro">
+          <p>Public news leads for the True Crime channel. Treat every result as an unverified lead until primary records and reliable reporting confirm the facts.</p>
+          <div class="radar-toolbar">
+            <button id="true-crime-refresh" type="button" class="button primary">Refresh research</button>
+          </div>
+        </div>
+        <div class="stats-grid research-stats">
+          <article class="stat"><span>Discovered leads</span><strong id="true-crime-total">—</strong><small>Current research batch</small></article>
+          <article class="stat"><span>Categories</span><strong id="true-crime-categories">—</strong><small>Editorial coverage</small></article>
+          <article class="stat"><span>Coverage</span><strong>BR + INTL</strong><small>Brazil and international</small></article>
+          <article class="stat"><span>Verification</span><strong>Required</strong><small>Before scripting or publishing</small></article>
+        </div>
+        <div class="panel research-toolbar">
+          <label><span>Category</span><select id="true-crime-category">
+            <option value="all">All categories</option>
+            <option value="unsolved_crimes">Unsolved crimes</option>
+            <option value="police_investigations">Police investigations</option>
+            <option value="disappearances">Disappearances</option>
+            <option value="scams_and_fraud">Scams and fraud</option>
+            <option value="historical_cases">Historical cases</option>
+          </select></label>
+          <label><span>Region</span><select id="true-crime-region">
+            <option value="all">All regions</option>
+            <option value="Brazil">Brazil</option>
+            <option value="international">International</option>
+          </select></label>
+          <label class="research-search"><span>Search leads</span><input id="true-crime-search" type="search" placeholder="Search titles or publishers"></label>
+        </div>
+        <p id="true-crime-meta" class="panel-note" role="status">Open this section to load the latest public RSS leads.</p>
+        <div id="true-crime-warning" class="callout">Discovery only: headlines are not verified facts. Confirm names, dates, allegations and case status with primary sources before creating a script.</div>
+        <div id="true-crime-list" class="research-grid"></div>
       </section>
 
       <section id="calendar-view" class="view">
