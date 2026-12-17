@@ -1,5 +1,8 @@
 const { Logger } = require('../utils/logger');
 const { AITextService } = require('../utils/ai-text-service');
+const fs = require('fs').promises;
+const path = require('path');
+const { TrueCrimeResearchService } = require('../services/true-crime-research-service');
 
 class ContentStrategyAgent {
   constructor(db, credentials) {
@@ -10,13 +13,30 @@ class ContentStrategyAgent {
     this.competitorData = [];
     this.contentCalendar = [];
     this.aiTextService = new AITextService(credentials?.credentials || credentials || {});
+    this.channelProfile = null;
+    this.trueCrimeResearch = new TrueCrimeResearchService({ logger: this.logger });
   }
 
   async initialize() {
     this.logger.info('Initializing Content Strategy Agent...');
     await this.loadHistoricalData();
+    await this.loadChannelProfile();
     await this.analyzeTrends();
     return true;
+  }
+
+  async loadChannelProfile() {
+    const profileId = process.env.CHANNEL_PROFILE || 'true-crime-pt-br';
+    const profilePath = path.join(__dirname, '..', 'config', 'channel-profiles', profileId + '.json');
+    try {
+      const raw = await fs.readFile(profilePath, 'utf8');
+      this.channelProfile = JSON.parse(raw);
+      this.logger.info('Loaded channel profile: ' + profileId);
+    } catch (error) {
+      this.channelProfile = null;
+      this.logger.warn('Channel profile not loaded (' + profileId + '): ' + error.message);
+    }
+    return this.channelProfile;
   }
 
   async loadHistoricalData() {
@@ -31,16 +51,35 @@ class ContentStrategyAgent {
 
   async analyzeTrends() {
     try {
-      // Analyze YouTube trends
+      if (this.channelProfile?.editorial?.niche === 'true_crime') {
+        const leads = await this.trueCrimeResearch.discover(this.channelProfile);
+        this.competitorData = [];
+        this.trendingTopics = leads.map(lead => ({
+          topic: lead.title,
+          score: lead.score,
+          sources: ['public_news_rss'],
+          category: lead.category,
+          verificationStatus: lead.verificationStatus,
+          evidence: [{
+            url: lead.url,
+            title: lead.title,
+            publisher: lead.publisher,
+            publishedAt: lead.publishedAt,
+            sourceType: lead.sourceType,
+            category: lead.category,
+            region: lead.region,
+            verificationStatus: lead.verificationStatus,
+            requiresPrimarySourceVerification: true
+          }]
+        }));
+        this.logger.info(`Discovered ${this.trendingTopics.length} True Crime leads from public RSS feeds (not yet verified)`);
+        return;
+      }
+
       const trends = await this.fetchYouTubeTrends();
-      
-      // Analyze competitor channels
       const competitors = await this.analyzeCompetitors();
       this.competitorData = competitors;
-      
-      // Combine insights
       this.trendingTopics = this.mergeTrendData(trends, competitors);
-      
       this.logger.info(`Identified ${this.trendingTopics.length} trending topics`);
     } catch (error) {
       this.logger.error('Error analyzing trends:', error);
@@ -304,6 +343,7 @@ class ContentStrategyAgent {
     const signalSources = new Set(signals.flatMap(signal => signal.sources));
     const researchSources = [
       ...(signalSources.has('trending') ? ['YouTube most-popular videos'] : []),
+      ...(signalSources.has('public_news_rss') ? ['Google News public RSS discovery feeds (leads only; primary-source verification required)'] : []),
       ...(signalSources.has('competitor') ? ['Configured competitor channels'] : []),
       ...(recentRows.length ? ['Channel content history'] : []),
       ...(approvedLearnings.length ? ['Operator-approved channel performance learnings'] : []),
@@ -311,6 +351,8 @@ class ContentStrategyAgent {
     ];
     const research = {
       generatedAt: new Date().toISOString(),
+      verificationRequired: this.channelProfile?.editorial?.niche === 'true_crime',
+      notice: this.channelProfile?.editorial?.niche === 'true_crime' ? 'RSS results are discovery leads only, not verified facts. Confirm every material claim against primary records and reputable reporting before scripting or publication.' : undefined,
       sources: researchSources.length ? researchSources : ['No usable live signals returned; evergreen strategy fallback'],
       signals,
       sourceCatalog,
