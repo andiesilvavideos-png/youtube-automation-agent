@@ -1787,7 +1787,7 @@ document.addEventListener('click', async event => {
       showToast('Cole primeiro um roteiro completo do ChatGPT.', 'error');
       return;
     }
-    const scriptTitle = script.match(/^\\s*(?:#{1,3}\\s*)?Título(?: do documentário)?\\s*[:—-]\\s*(.+)$/im)?.[1]?.trim();
+    const scriptTitle = script.match(/^ *(?:#{1,3} *)?Título(?: do documentário)? *[:—-] *(.+)$/im)?.[1]?.trim();
     localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({
       title: scriptTitle || 'Documentário True Crime',
       script,
