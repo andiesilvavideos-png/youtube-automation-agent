@@ -13,6 +13,7 @@ class DailyAutomation {
     this.generateContent = options.generateContent || null;
     this.engagement = options.engagement || null;
     this.experiments = options.experiments || null;
+    this.notify = typeof options.notify === 'function' ? options.notify : null;
   }
 
   async initialize() {
@@ -28,13 +29,13 @@ class DailyAutomation {
   }
 
   async setupScheduledTasks() {
-    // Daily content generation at 6:00 AM
+    // Start the daily autonomous content run at noon (Recife time)
     this.scheduledTasks.set('daily-content-generation', 
-      cron.schedule('0 6 * * *', async () => {
+      cron.schedule('0 12 * * *', async () => {
         if (this.isEnabled) {
           await this.runDailyContentGeneration();
         }
-      }, { scheduled: false })
+      }, { scheduled: false, timezone: 'America/Recife' })
     );
 
     // Publishing queue processing every 15 minutes
@@ -553,15 +554,18 @@ class DailyAutomation {
   }
 
   async sendFailureNotification(taskName, error) {
-    // This would integrate with notification services (email, Slack, etc.)
     this.logger.error(`AUTOMATION FAILURE - ${taskName}: ${error.message}`);
-    if (this.db.createNotification) {
-      await this.db.createNotification({
-        type: 'automation_failure',
-        level: 'error',
-        title: `${taskName} failed`,
-        message: error.message
-      });
+    const notification = {
+      type: 'automation_failure',
+      level: 'error',
+      title: `${taskName} failed`,
+      message: error.message,
+      data: { taskName, stack: error.stack || null }
+    };
+    if (this.notify) {
+      await this.notify(notification);
+    } else if (this.db.createNotification) {
+      await this.db.createNotification(notification);
     }
   }
 
