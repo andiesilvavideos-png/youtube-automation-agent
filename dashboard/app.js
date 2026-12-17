@@ -1787,7 +1787,12 @@ document.addEventListener('click', async event => {
       showToast('Cole primeiro um roteiro completo do ChatGPT.', 'error');
       return;
     }
-    localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({ title: item?.title || 'Documentário True Crime', script, format: 'both' }));
+    const scriptTitle = script.match(/^\\s*(?:#{1,3}\\s*)?Título(?: do documentário)?\\s*[:—-]\\s*(.+)$/im)?.[1]?.trim();
+    localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({
+      title: scriptTitle || 'Documentário True Crime',
+      script,
+      format: 'both'
+    }));
     window.open('/manual-studio.html', '_blank', 'noopener');
     return;
   }
