@@ -61,6 +61,7 @@ test('localizes supported missing-child headlines for the Video Studio title fal
   const localized = vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(headline)})`);
   assert.equal(localized, 'Menina de 11 anos desaparecida foi vista pela última vez na região oeste de Aurora na terça-feira');
   assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline("What's a forensic sculptor? This cold case can tell you")`), 'O que é um escultor forense? Este caso não solucionado pode explicar');
+  assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify('Trumpiana: Con artist, draft dodger, fraud, special agent! - The American Bazaar')})`), 'Trumpiana: vigarista, evasor do recrutamento militar, fraudador e agente especial!');
   const portugueseHeadline = 'Grande operação policial no Bayern de Munique termina: SEK domina homem em poste de iluminação';
   assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline(${JSON.stringify(portugueseHeadline)})`), portugueseHeadline);
   assert.equal(vm.runInNewContext(`${helper[0]}; localizeTrueCrimeHeadline('Unmatched headline')`), '');
