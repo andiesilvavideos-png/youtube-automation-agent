@@ -8,7 +8,7 @@ const { promisify } = require('util');
 const sharp = require('sharp');
 const { EdgeTTS } = require('node-edge-tts');
 const ffmpegPath = require('ffmpeg-static');
-const ffprobePath = require('ffprobe-static');
+const ffprobePath = require('ffprobe-static').path;
 
 const execFileAsync = promisify(execFile);
 const MAX_SCRIPT_CHARS = 50000;
@@ -138,7 +138,7 @@ function createManualStudioRouter({ dataRoot, protect }) {
         const concatFile = path.join(workDir, `concat_${currentFormat}.txt`);
         await fs.writeFile(concatFile, segments.map(file => `file '${file.replace(/'/g, "'\\''")}'`).join('\n'));
         const output = path.join(workDir, `${id}_${currentFormat}.mp4`);
-        await execFileAsync('ffmpeg', [
+        await execFileAsync(ffmpegPath, [
           '-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-i', narration,
           '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac',
           '-b:a', '192k', '-shortest', '-movflags', '+faststart', output
