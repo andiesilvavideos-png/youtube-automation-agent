@@ -2531,7 +2531,8 @@ class SystemTest {
       silenceConfirmedAt: new Date().toISOString()
     };
     const agent = new PublishingSchedulingAgent({
-      updateScheduleEntry: async () => {}
+      updateScheduleEntry: async () => {},
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
 
     agent.publishQueue = [
@@ -2546,7 +2547,7 @@ class SystemTest {
       throw new Error('publishContent removed the wrong publish queue entries');
     }
 
-    const missingNarration = new PublishingSchedulingAgent({ updateScheduleEntry: async () => {} }, {});
+    const missingNarration = new PublishingSchedulingAgent({ updateScheduleEntry: async () => {}, getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] }) }, {});
     missingNarration.publishQueue = [{ productionId: 'prod-no-audio', status: 'scheduled', metadata: {} }];
     missingNarration.uploadToYouTube = async () => { throw new Error('Upload must not start without narration'); };
     let narrationPublishBlocked = false;
@@ -2570,7 +2571,8 @@ class SystemTest {
 
     let uncertainUpdates = [];
     const uncertain = new PublishingSchedulingAgent({
-      updateScheduleEntry: async entry => uncertainUpdates.push({ ...entry })
+      updateScheduleEntry: async entry => uncertainUpdates.push({ ...entry }),
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
     uncertain.publishQueue = [
       { id: 'schedule-uncertain', productionId: 'prod-uncertain', title: 'Uncertain', status: 'scheduled', metadata: { audio: intentionalAudio } }
@@ -2605,7 +2607,8 @@ class SystemTest {
     };
     const reconcile = new PublishingSchedulingAgent({
       getLatestScheduleEntry: async () => recorded,
-      updateScheduleEntry: async () => {}
+      updateScheduleEntry: async () => {},
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
     reconcile.youtube = {
       videos: {
@@ -2626,7 +2629,8 @@ class SystemTest {
     let deletedScheduleId = null;
     const scheduleActions = new PublishingSchedulingAgent({
       updateScheduleEntry: async () => {},
-      deleteScheduleEntry: async id => { deletedScheduleId = id; }
+      deleteScheduleEntry: async id => { deletedScheduleId = id; },
+      getLatestReadinessRun: async () => ({ status: 'passed', completed_at: new Date().toISOString(), checks: [{ id: 'fixture', blocking: true, status: 'passed' }] })
     }, {});
     scheduleActions.publishQueue = [{
       id: 'schedule-actions', productionId: 'prod-actions', title: 'Actions', status: 'scheduled',
