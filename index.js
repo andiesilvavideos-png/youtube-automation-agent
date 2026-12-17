@@ -333,6 +333,12 @@ class YouTubeAutomationAgent {
       const localGenReady = !credentialsValid && ctx.credentials.hasLocalGenerationReady();
       if (!credentialsValid && !localGenReady) {
         ctx.setupRequired = true;
+        // Public-source True Crime discovery does not require an AI provider or YouTube OAuth.
+        // Keep the strategy agent available in setup mode so research can run without paid APIs.
+        this.agents = {
+          strategy: new ContentStrategyAgent(this.db, this.credentials)
+        };
+        await this.agents.strategy.initialize();
         return ctx;
       }
 
