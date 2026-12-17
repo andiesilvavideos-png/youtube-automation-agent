@@ -18,7 +18,8 @@ const ui = {
   sseConnected: false,
   sseDebounceTimer: null,
   trueCrimeResearch: null,
-  trueCrimeResearchLoading: false
+  trueCrimeResearchLoading: false,
+  trueCrimeSelected: []
 };
 
 const $ = selector => document.querySelector(selector);
@@ -1754,6 +1755,40 @@ document.addEventListener('click', async event => {
 
   if (event.target.closest('#true-crime-refresh')) return loadTrueCrimeResearch(true);
 
+  const selectTrueCrime = event.target.closest('[data-select-true-crime]');
+  if (selectTrueCrime) {
+    const lead = ui.trueCrimeResearch?.leads?.[Number(selectTrueCrime.dataset.selectTrueCrime)];
+    if (!lead) return;
+    try {
+      await api('/api/true-crime/select', { method: 'POST', body: JSON.stringify({ lead }) });
+      await loadTrueCrimeEditorial();
+      showToast('Dossiê criado e pauta adicionada.');
+    } catch (error) { showToast(error.message, 'error'); }
+    return;
+  }
+
+  const copyTrueCrimePrompt = event.target.closest('[data-copy-true-crime-prompt]');
+  if (copyTrueCrimePrompt) {
+    try {
+      const data = await api(`/api/true-crime/editorial/${encodeURIComponent(copyTrueCrimePrompt.dataset.copyTrueCrimePrompt)}/prompt`);
+      await navigator.clipboard.writeText(data.result.prompt);
+      showToast('Prompt copiado. Cole-o em uma conversa do ChatGPT.');
+    } catch (error) { showToast(error.message || 'Unable to copy prompt.', 'error'); }
+    return;
+  }
+
+  const saveTrueCrimeScript = event.target.closest('[data-save-true-crime-script]');
+  if (saveTrueCrimeScript) {
+    const id = saveTrueCrimeScript.dataset.saveTrueCrimeScript;
+    const field = document.querySelector(`[data-true-crime-script="${CSS.escape(id)}"]`);
+    try {
+      await api(`/api/true-crime/editorial/${encodeURIComponent(id)}/script`, { method: 'POST', body: JSON.stringify({ script: field?.value || '' }) });
+      await loadTrueCrimeEditorial();
+      showToast('Roteiro salvo como rascunho.');
+    } catch (error) { showToast(error.message, 'error'); }
+    return;
+  }
+
   const open = event.target.closest('[data-open-content]');
   if (open) return openContent(open.dataset.openContent);
 
@@ -2398,6 +2433,7 @@ function renderTrueCrimeResearch() {
         <small>Discovery score: ${Number(lead.score || 0).toFixed(2)}</small>
         ${url ? `<a class="source-link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">Open news source ↗</a>` : '<span class="panel-note">Source link unavailable</span>'}
       </div>
+      <div class="research-card-bottom"><button type="button" class="button secondary" data-select-true-crime="${leads.indexOf(lead)}">Create dossier / select</button></div>
     </article>`;
   }).join('');
 }
@@ -2415,6 +2451,7 @@ async function loadTrueCrimeResearch(refresh = false) {
     const data = await api(`/api/true-crime/research${refresh ? '?refresh=true' : ''}`);
     ui.trueCrimeResearch = data.result || { leads: [] };
     renderTrueCrimeResearch();
+    await loadTrueCrimeEditorial();
   } catch (error) {
     $('#true-crime-list').innerHTML = empty(error.message || 'Unable to load research leads.');
     $('#true-crime-meta').textContent = 'Research request failed.';
@@ -2427,6 +2464,38 @@ async function loadTrueCrimeResearch(refresh = false) {
     }
     $('#loading').classList.remove('active');
   }
+}
+
+async function loadTrueCrimeEditorial() {
+  try {
+    const data = await api('/api/true-crime/editorial');
+    ui.trueCrimeSelected = data.result?.selected || [];
+    renderTrueCrimeEditorial();
+  } catch (error) {
+    const target = $('#true-crime-selected-list');
+    if (target) target.innerHTML = empty(error.message || 'Unable to load selected cases.');
+  }
+}
+
+function renderTrueCrimeEditorial() {
+  const target = $('#true-crime-selected-list');
+  if (!target) return;
+  const selected = ui.trueCrimeSelected || [];
+  if (!selected.length) {
+    target.innerHTML = empty('No cases selected yet. Use “Create dossier / select” on a research lead.');
+    return;
+  }
+  target.innerHTML = selected.map(item => `
+    <article class="panel research-card">
+      <div class="research-card-top"><span class="status">${escapeHTML(label(item.category))}</span><span class="status warning">Unverified lead</span></div>
+      <h3>${escapeHTML(item.title)}</h3>
+      <p class="research-source">${escapeHTML(item.publisher)} · ${escapeHTML(item.region)}</p>
+      <p>${escapeHTML(item.dossier?.summary || 'Initial dossier')}</p>
+      <div class="research-card-bottom"><a class="source-link" href="${escapeHTML(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a><button type="button" class="button primary" data-copy-true-crime-prompt="${escapeHTML(item.id)}">Copy ChatGPT script prompt</button></div>
+      <label class="research-script-label"><span>Paste the script returned by ChatGPT</span><textarea data-true-crime-script="${escapeHTML(item.id)}" rows="8" placeholder="Paste the complete documentary script and Shorts here…">${escapeHTML(item.script?.text || '')}</textarea></label>
+      <div class="research-card-bottom"><button type="button" class="button secondary" data-save-true-crime-script="${escapeHTML(item.id)}">Save script draft</button><small>${item.script?.savedAt ? `Saved ${escapeHTML(formatDate(item.script.savedAt))}` : 'Not saved yet'}</small></div>
+    </article>
+  `).join('');
 }
 
 function renderRadar(opportunities = []) {
