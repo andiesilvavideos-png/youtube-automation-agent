@@ -16,7 +16,9 @@ const ui = {
   lastExportPack: null,
   sse: null,
   sseConnected: false,
-  sseDebounceTimer: null
+  sseDebounceTimer: null,
+  trueCrimeResearch: null,
+  trueCrimeResearchLoading: false
 };
 
 const $ = selector => document.querySelector(selector);
@@ -1054,6 +1056,7 @@ const viewDescriptions = {
   operator: 'Define your channel strategy and manage production runs.',
   pipeline: 'Browse the latest 50 productions in this channel.',
   radar: 'Discover topics from your audience and other channels.',
+  true_crime_research: 'Find and filter public-source True Crime leads for editorial verification.',
   calendar: 'Manage the next 30 days of releases and your idea backlog.',
   analytics: 'Track results, viewer retention and experiments.',
   engagement: 'Review comments, replies and audience requests.',
@@ -1107,6 +1110,7 @@ function switchView(view) {
   if (changed) $('#view-title').focus({ preventScroll: true });
   // Channel snapshots use YouTube quota. Fetch only when opening Analytics.
   if (view === 'analytics' && changed) loadChannelSnapshot();
+  if (view === 'true_crime_research' && changed) loadTrueCrimeResearch();
 }
 
 function renderWorkspaceSwitcher(portfolio = {}, currentId = 'default') {
@@ -1748,6 +1752,8 @@ document.addEventListener('click', async event => {
   }
   if (event.target.closest('[data-close]')) return event.target.closest('dialog').close();
 
+  if (event.target.closest('#true-crime-refresh')) return loadTrueCrimeResearch(true);
+
   const open = event.target.closest('[data-open-content]');
   if (open) return openContent(open.dataset.openContent);
 
@@ -2144,6 +2150,8 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('change', event => {
+  if (event.target.matches('#true-crime-category, #true-crime-region')) renderTrueCrimeResearch();
+  if (event.target.matches('#true-crime-search')) renderTrueCrimeResearch();
   if (event.target.matches('#retention-snapshot-select')) {
     ui.retentionSnapshotId = event.target.value;
     renderRetention(ui.state?.learning?.retention || {});
@@ -2341,6 +2349,84 @@ function renderRecipePicker(recipes = []) {
       <small>${escapeHTML(recipe.badge)}</small>
     </button>
   `).join('');
+}
+
+const TRUE_CRIME_CATEGORY_LABELS = {
+  unsolved_crimes: 'Unsolved crimes',
+  police_investigations: 'Police investigations',
+  disappearances: 'Disappearances',
+  scams_and_fraud: 'Scams and fraud',
+  historical_cases: 'Historical cases'
+};
+
+function renderTrueCrimeResearch() {
+  const leads = ui.trueCrimeResearch?.leads || [];
+  const category = $('#true-crime-category')?.value || 'all';
+  const region = $('#true-crime-region')?.value || 'all';
+  const query = ($('#true-crime-search')?.value || '').trim().toLowerCase();
+  const filtered = leads.filter(lead => {
+    const source = lead.sources?.[0] || {};
+    const matchesCategory = category === 'all' || lead.category === category;
+    const matchesRegion = region === 'all' || source.region === region;
+    const haystack = [lead.title, source.publisher].join(' ').toLowerCase();
+    return matchesCategory && matchesRegion && (!query || haystack.includes(query));
+  });
+  const list = $('#true-crime-list');
+  if (!list) return;
+  $('#true-crime-total').textContent = leads.length.toLocaleString();
+  $('#true-crime-categories').textContent = new Set(leads.map(item => item.category).filter(Boolean)).size;
+  $('#true-crime-meta').textContent = ui.trueCrimeResearch?.generatedAt
+    ? `Updated ${formatDate(ui.trueCrimeResearch.generatedAt)} · Showing ${filtered.length} of ${leads.length} leads`
+    : 'Open this section to load the latest public RSS leads.';
+  if (!filtered.length) {
+    list.innerHTML = empty(leads.length ? 'No leads match these filters.' : 'No research leads loaded yet. Select Refresh research to try again.');
+    return;
+  }
+  list.innerHTML = filtered.map(lead => {
+    const source = lead.sources?.[0] || {};
+    const url = /^https?:\\/\\//i.test(source.url || '') ? source.url : '';
+    const categoryLabel = TRUE_CRIME_CATEGORY_LABELS[lead.category] || label(lead.category);
+    const date = source.publishedAt ? formatDate(source.publishedAt, false) : 'Date unavailable';
+    return `<article class="panel research-card">
+      <div class="research-card-top">
+        <span class="status">${escapeHTML(categoryLabel)}</span>
+        <span class="status warning">Unverified lead</span>
+      </div>
+      <h3>${escapeHTML(lead.title)}</h3>
+      <p class="research-source">${escapeHTML(source.publisher || 'Public news RSS')} · ${escapeHTML(source.region === 'Brazil' ? 'Brazil' : 'International')} · ${escapeHTML(date)}</p>
+      <div class="research-card-bottom">
+        <small>Discovery score: ${Number(lead.score || 0).toFixed(2)}</small>
+        ${url ? `<a class="source-link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">Open news source ↗</a>` : '<span class="panel-note">Source link unavailable</span>'}
+      </div>
+    </article>`;
+  }).join('');
+}
+
+async function loadTrueCrimeResearch(refresh = false) {
+  if (ui.trueCrimeResearchLoading) return;
+  ui.trueCrimeResearchLoading = true;
+  const button = $('#true-crime-refresh');
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Searching…';
+  }
+  $('#loading').classList.add('active');
+  try {
+    const data = await api(`/api/true-crime/research${refresh ? '?refresh=true' : ''}`);
+    ui.trueCrimeResearch = data.result || { leads: [] };
+    renderTrueCrimeResearch();
+  } catch (error) {
+    $('#true-crime-list').innerHTML = empty(error.message || 'Unable to load research leads.');
+    $('#true-crime-meta').textContent = 'Research request failed.';
+    showToast(error.message || 'Unable to load True Crime research.', 'error');
+  } finally {
+    ui.trueCrimeResearchLoading = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = 'Refresh research';
+    }
+    $('#loading').classList.remove('active');
+  }
 }
 
 function renderRadar(opportunities = []) {
