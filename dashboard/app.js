@@ -1788,8 +1788,10 @@ document.addEventListener('click', async event => {
       return;
     }
     const scriptTitle = script.match(/^ *(?:#{1,3} *)?Título(?: do documentário)? *[:—-] *(.+)$/im)?.[1]?.trim();
+    const sourceTitle = String(item?.title || '').trim();
+    const title = scriptTitle || localizeTrueCrimeHeadline(sourceTitle) || 'Caso de True Crime';
     localStorage.setItem('yaa_manual_studio_prefill', JSON.stringify({
-      title: scriptTitle || 'Documentário True Crime',
+      title,
       script,
       format: 'both'
     }));
@@ -2495,6 +2497,25 @@ async function loadTrueCrimeEditorial() {
     const target = $('#true-crime-selected-list');
     if (target) target.innerHTML = empty(error.message || 'Unable to load selected cases.');
   }
+}
+
+function localizeTrueCrimeHeadline(headline) {
+  const value = String(headline || '').trim();
+  const missingPerson = value.match(/^Missing (\\d+)-year-old (girl|boy|child) last seen in (.+?) on (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/i);
+  if (!missingPerson) return '';
+
+  const [, age, subject, rawLocation, rawDay] = missingPerson;
+  const people = { girl: 'Menina', boy: 'Menino', child: 'Criança' };
+  const days = {
+    monday: 'segunda-feira', tuesday: 'terça-feira', wednesday: 'quarta-feira',
+    thursday: 'quinta-feira', friday: 'sexta-feira', saturday: 'sábado', sunday: 'domingo'
+  };
+  const location = rawLocation
+    .replace(/^west\\s+/i, 'região oeste de ')
+    .replace(/^east\\s+/i, 'região leste de ')
+    .replace(/^north\\s+/i, 'região norte de ')
+    .replace(/^south\\s+/i, 'região sul de ');
+  return `${people[subject.toLowerCase()]} de ${age} anos desaparecida foi vista pela última vez em ${location} na ${days[rawDay.toLowerCase()]}`;
 }
 
 function renderTrueCrimeEditorial() {
