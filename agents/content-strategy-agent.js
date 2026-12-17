@@ -386,6 +386,7 @@ class ContentStrategyAgent {
   }
 
   async generateAutonomousPlanWithAI(channelStrategy, research, targetCount) {
+    if (this.channelProfile?.editorial?.niche === 'true_crime') return [];
     if (!this.aiTextService.isAvailable()) return [];
     const prompt = `You are the strategy lead for an autonomous YouTube channel.
 Turn the channel strategy and the supplied research signals into a focused content plan.
@@ -421,6 +422,22 @@ Do not invent trend data, statistics, sources, URLs, or factual claims. Use only
   }
 
   buildFallbackAutonomousPlan(channelStrategy, research, targetCount) {
+    if (this.channelProfile?.editorial?.niche === 'true_crime') {
+      return research.signals
+        .filter(signal => (signal.evidence || []).some(source => source.url))
+        .slice(0, targetCount)
+        .map(signal => ({
+          topic: signal.topic,
+          pillar: (channelStrategy.contentPillars || []).find(pillar =>
+            String(pillar).toLowerCase().includes(String(signal.evidence?.[0]?.category || '').replace(/_/g, ' '))
+          ) || (channelStrategy.contentPillars || [])[0] || '',
+          angle: 'Apuração documental e cronológica do caso, condicionada à confirmação em fontes primárias.',
+          rationale: 'Pauta descoberta em feed público de notícias. É apenas uma pista editorial; confirmar fatos, datas, identidades e situação jurídica em fontes primárias antes de roteirizar.',
+          format: 'story',
+          length: channelStrategy.default_length,
+          sourceUrls: (signal.evidence || []).map(source => source.url)
+        }));
+    }
     const recent = new Set(research.recentTopics.map(topic => String(topic).toLowerCase()));
     const readableSignals = research.signals
       .map(signal => signal.topic)
@@ -476,6 +493,7 @@ Do not invent trend data, statistics, sources, URLs, or factual claims. Use only
   }
 
   async generateContentStrategyWithAI(requestedTopic = null) {
+    if (this.channelProfile?.editorial?.niche === 'true_crime') return null;
     if (!this.aiTextService.isAvailable()) {
       this.logger.info('Using template content strategy generation because no AI text provider is configured');
       return null;
