@@ -2009,7 +2009,7 @@ class SystemTest {
     const { CredentialManager } = require('./utils/credential-manager');
     const { YouTubeAutomationAgent } = require('./index');
 
-    const envKeys = ['OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'MOONSHOT_API_KEY', 'MIMO_API_KEY', 'GLM_API_KEY', 'HOST', 'API_KEY', 'NODE_ENV'];
+    const envKeys = ['OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'MOONSHOT_API_KEY', 'MIMO_API_KEY', 'GLM_API_KEY', 'HOST', 'API_KEY', 'NODE_ENV', 'ALLOW_PAID_APIS'];
     const savedEnv = {};
     for (const key of envKeys) {
       savedEnv[key] = process.env[key];
@@ -2062,8 +2062,12 @@ class SystemTest {
         probeOptions = options;
         return 'READY';
       };
+      const previousAllowPaidApis = process.env.ALLOW_PAID_APIS;
+      process.env.ALLOW_PAID_APIS = 'true'; // Explicitly opt this mocked Gemini probe into the paid-provider test path.
       const readiness = new ProductionReadinessService({}, { credentials: { gemini: { apiKey: 'test-key' } } });
       await readiness.probeText();
+      if (previousAllowPaidApis === undefined) delete process.env.ALLOW_PAID_APIS;
+      else process.env.ALLOW_PAID_APIS = previousAllowPaidApis;
       if (!probeOptions || probeOptions.maxTokens < 256) {
         throw new Error('The readiness text probe budget is too small for thinking models');
       }
@@ -2743,14 +2747,14 @@ class SystemTest {
       // and respect the chosen model.
       const openaiFromCreds = new AITextService({
         openai: { apiKey: 'test-key', model: 'gpt-6.2-astra' }
-      });
+      }, { allowPaidProviders: true });
       if (!openaiFromCreds.isAvailable() || openaiFromCreds.providerName !== 'OpenAI' || openaiFromCreds.model !== 'gpt-6.2-astra') {
         throw new Error('AITextService must initialize OpenAI and its chosen model from credentials.openai');
       }
 
       const service = new AITextService({
         aiProvider: { provider: 'openai', apiKey: 'test-key', model: 'gpt-6.2-sol' }
-      });
+      }, { allowPaidProviders: true });
 
       // Newer OpenAI models (gpt-5.x) reject max_tokens — the request must use
       // max_completion_tokens, never the legacy spelling.
@@ -3881,7 +3885,7 @@ class SystemTest {
     try {
       const configured = new AITextService({
         aiProvider: { provider: 'openai', apiKey: 'test-key', model: 'gpt-6.2-sol' }
-      });
+      }, { allowPaidProviders: true });
       if (!configured.isAvailable()) {
         throw new Error('AITextService must initialize from a credentials-file aiProvider config');
       }
