@@ -6,6 +6,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const sharp = require('sharp');
+const { EdgeTTS } = require('node-edge-tts');
 
 const execFileAsync = promisify(execFile);
 const MAX_SCRIPT_CHARS = 50000;
@@ -62,18 +63,14 @@ function createManualStudioRouter({ dataRoot, protect }) {
   router.get('/status', async (_req, res) => {
     const checks = {};
     for (const [name, args] of Object.entries({
-      ffmpeg: ['-version'], ffprobe: ['-version'], python: ['--version']
+      ffmpeg: ['-version'], ffprobe: ['-version']
     })) {
       try {
-        const bin = name === 'python' ? 'python3' : name;
-        await execFileAsync(bin, args, { timeout: 5000 });
+        await execFileAsync(name, args, { timeout: 5000 });
         checks[name] = true;
       } catch { checks[name] = false; }
     }
-    try {
-      await execFileAsync('python3', ['-m', 'edge_tts', '--help'], { timeout: 5000 });
-      checks.edgeTts = true;
-    } catch { checks.edgeTts = false; }
+    checks.edgeTts = typeof EdgeTTS === 'function';
     res.json({ success: true, checks });
   });
 
@@ -98,9 +95,13 @@ function createManualStudioRouter({ dataRoot, protect }) {
       const scenes = [title.trim(), ...chunks].slice(0, 24);
 
       const narration = path.join(workDir, 'narration.mp3');
-      await execFileAsync('python3', [
-        '-m', 'edge_tts', '--voice', voice, '--text', script.trim(), '--write-media', narration
-      ], { timeout: 180000, maxBuffer: 1024 * 1024 * 4 });
+      const tts = new EdgeTTS({
+        voice,
+        lang: 'pt-BR',
+        outputFormat: 'audio-24khz-96kbitrate-mono-mp3',
+        timeout: 180000
+      });
+      await tts.ttsPromise(script.trim(), narration);
 
       const probe = await execFileAsync('ffprobe', [
         '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', narration
@@ -158,8 +159,8 @@ function createManualStudioRouter({ dataRoot, protect }) {
       const message = String(error?.stderr || error?.message || 'Falha ao montar vídeo').trim().slice(0, 700);
       return res.status(500).json({
         success: false,
-        error: /No module named edge_tts/i.test(message)
-          ? 'O Edge-TTS ainda não está instalado. No terminal do Codespaces, execute: python3 -m pip install --user edge-tts'
+        error: /Cannot find module ['\"]node-edge-tts/i.test(message)
+          ? 'O módulo de narração não está instalado. No terminal do Codespaces, execute: npm install node-edge-tts'
           : message
       });
     }
