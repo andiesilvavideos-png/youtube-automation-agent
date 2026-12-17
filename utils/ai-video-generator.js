@@ -928,7 +928,7 @@ class AIVideoGenerator {
     } else {
       zoompan = `zoompan=z='1.06':x='(iw-iw/zoom)*(on/${safeFrames})':y='ih/2-(ih/zoom/2)':d=${safeFrames}:s=${width}x${height}:fps=30`;
     }
-    return `[${inputIndex}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},${zoompan},fps=30,settb=1/30,setpts=N,setsar=1,format=yuv420p[s${inputIndex}]`;
+    return `[${inputIndex}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},${zoompan},settb=AVTB,setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[s${inputIndex}]`;
   }
 
   async renderSlidesToVideo(stills, totalDuration, videoPath, options = {}) {
@@ -1007,7 +1007,7 @@ class AIVideoGenerator {
 
     // Normalize every still to the same constant frame rate and time base before xfade.
     for (let i = 0; i < stills.length; i++) {
-      filters.push(`[${i}:v]fps=30,settb=1/30,setpts=N,setsar=1,format=yuv420p[x${i}]`);
+      filters.push(`[${i}:v]settb=AVTB,setpts=PTS-STARTPTS,fps=30,setsar=1,format=yuv420p[x${i}]`);
     }
 
     // Chain crossfades: transition k starts fade seconds before slide k ends.
