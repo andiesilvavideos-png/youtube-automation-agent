@@ -928,3 +928,19 @@ kbd { font-family: var(--font-sans); border: 1px solid var(--line-strong); paddi
   .topbar .icon-button, .kbd-trigger, #generate-button { width: 33px; }
   h1 { font-size: 18px; }
 }
+
+
+/* ── True Crime public-source research ── */
+.research-stats { margin: 18px 0; }
+.research-toolbar { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(150px, 1fr) minmax(220px, 2fr); gap: 12px; padding: 16px; margin-bottom: 14px; }
+.research-toolbar label { display: grid; gap: 6px; min-width: 0; }
+.research-toolbar label > span { font-size: 12px; color: var(--text-2); font-weight: 550; }
+.research-toolbar input, .research-toolbar select { width: 100%; min-width: 0; }
+.research-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+.research-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; min-width: 0; }
+.research-card-top, .research-card-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.research-card h3 { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.research-source { margin: 0; color: var(--muted); font-size: 12px; }
+.research-card-bottom small { color: var(--muted); font-size: 11px; }
+#true-crime-warning { margin: 12px 0 16px; }
+@media (max-width: 820px) { .research-toolbar { grid-template-columns: 1fr; } }
