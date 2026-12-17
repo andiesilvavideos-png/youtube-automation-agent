@@ -1,0 +1,92 @@
+{
+  "profileId": "true-crime-pt-br",
+  "channelName": "True Crime",
+  "language": "pt-BR",
+  "editorial": {
+    "niche": "true_crime",
+    "coverage": ["Brazil", "international"],
+    "categories": [
+      "unsolved_crimes",
+      "police_investigations",
+      "disappearances",
+      "scams_and_fraud",
+      "historical_cases"
+    ],
+    "tone": ["documentary", "investigative", "serious", "engaging"],
+    "narrative": {
+      "chronological": true,
+      "distinguishFactsFromAllegations": true,
+      "identifyUnverifiedInformation": true,
+      "neverInventEvidenceOrQuotes": true,
+      "avoidUnsupportedAccusations": true,
+      "avoidGraphicOrExploitativeDepictions": true,
+      "respectVictimsAndFamilies": true
+    },
+    "sourcePolicy": {
+      "prefer": [
+        "official_public_records",
+        "court_documents",
+        "police_or_prosecutor_statements",
+        "reputable_news_outlets",
+        "firsthand_interviews"
+      ],
+      "requireSourceUrlsForMaterialClaims": true,
+      "recordPublicationAndAccessDates": true,
+      "crossCheckHighRiskClaims": true
+    },
+    "research": {
+      "topicDiscovery": "automatic_public_sources",
+      "editorialScriptWorkflow": "chatgpt_assisted_no_api",
+      "rankBy": [
+        "recency",
+        "public_interest",
+        "source_reliability",
+        "documented_evidence",
+        "story_relevance"
+      ],
+      "doNotTreatSearchPopularityAsProof": true
+    }
+  },
+  "production": {
+    "formats": [
+      {
+        "type": "long_form",
+        "aspectRatio": "16:9"
+      },
+      {
+        "type": "short",
+        "aspectRatio": "9:16",
+        "derivedFrom": "long_form",
+        "allowMultipleClips": true
+      }
+    ],
+    "language": "pt-BR",
+    "generateThumbnail": true,
+    "generateCaptions": true,
+    "generateSeoMetadata": true
+  },
+  "publishing": {
+    "mode": "automatic",
+    "requiresManualApproval": false,
+    "publishOnlyScheduledItems": true,
+    "defaultPrivacyStatus": "private_until_schedule",
+    "scheduleTimezone": "America/Sao_Paulo",
+    "cadence": null,
+    "dailyPublishTimes": []
+  },
+  "costPolicy": {
+    "paidApisAllowed": false,
+    "paidSubscriptionsAllowed": false,
+    "paidHostingRequired": false,
+    "preferFreeAndOpenSourceTools": true,
+    "discloseFreeTierAndRuntimeLimitations": true
+  },
+  "implementationStatus": {
+    "profileSpecification": "defined",
+    "runtimeIntegration": "pending",
+    "researchAutomation": "pending",
+    "chatgptAssistedScriptHandoff": "pending",
+    "longAndShortProduction": "existing_capabilities_to_validate",
+    "automaticYoutubePublishing": "requires_oauth_and_schedule_validation"
+  }
+}
