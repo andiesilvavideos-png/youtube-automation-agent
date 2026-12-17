@@ -170,7 +170,7 @@ function createManualStudioRouter({ dataRoot, protect }) {
     }
   });
 
-  router.get('/download/:id/:file', async (req, res) => {
+  router.get('/download/:id/:file', protect, async (req, res) => {
     if (!/^video_\d+$/.test(req.params.id) || !/^[a-zA-Z0-9_.-]+\.mp4$/.test(req.params.file)) {
       return res.status(400).json({ success: false, error: 'Arquivo inválido.' });
     }
