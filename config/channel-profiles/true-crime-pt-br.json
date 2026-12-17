@@ -4,7 +4,10 @@
   "language": "pt-BR",
   "editorial": {
     "niche": "true_crime",
-    "coverage": ["Brazil", "international"],
+    "coverage": [
+      "Brazil",
+      "international"
+    ],
     "categories": [
       "unsolved_crimes",
       "police_investigations",
@@ -12,7 +15,12 @@
       "scams_and_fraud",
       "historical_cases"
     ],
-    "tone": ["documentary", "investigative", "serious", "engaging"],
+    "tone": [
+      "documentary",
+      "investigative",
+      "serious",
+      "engaging"
+    ],
     "narrative": {
       "chronological": true,
       "distinguishFactsFromAllegations": true,
@@ -44,7 +52,10 @@
         "documented_evidence",
         "story_relevance"
       ],
-      "doNotTreatSearchPopularityAsProof": true
+      "doNotTreatSearchPopularityAsProof": true,
+      "discoveryProvider": "Google News public RSS",
+      "discoveryMode": "lead_generation_only",
+      "primarySourceVerificationRequired": true
     }
   },
   "production": {
@@ -91,8 +102,8 @@
   "implementationStatus": {
     "profileSpecification": "defined",
     "publishingCadence": "defined_scheduleDaysAndTimes_pending",
-    "runtimeIntegration": "pending",
-    "researchAutomation": "pending",
+    "runtimeIntegration": "implemented_pending_local_validation",
+    "researchAutomation": "public_rss_discovery_implemented_pending_live_feed_validation",
     "chatgptAssistedScriptHandoff": "pending",
     "longAndShortProduction": "existing_capabilities_to_validate",
     "automaticYoutubePublishing": "requires_oauth_and_schedule_validation"
