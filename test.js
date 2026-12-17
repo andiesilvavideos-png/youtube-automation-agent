@@ -4478,7 +4478,9 @@ class SystemTest {
         if (!feedRes.success || !feedRes.result?.targetVideo) {
           throw new Error('GET /api/content/:id/feed-preview failed');
         }
+        process.env.API_KEY = 'demo-mode-test-key';
         const blockedPublish = await fetch(`${base}/publish/demo_prod_concorde`, { method: 'POST' });
+        delete process.env.API_KEY;
         if (blockedPublish.status !== 403) {
           throw new Error(`Demo mode must block live /publish with 403, got ${blockedPublish.status}`);
         }
