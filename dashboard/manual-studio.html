@@ -43,6 +43,15 @@ button:disabled{opacity:.5;cursor:wait}.muted{color:#9ca3af;font-size:13px;line-
 const $=id=>document.getElementById(id);
 const saved=localStorage.getItem('yaa_api_key')||'';
 $('apiKey').value=saved;
+try {
+ const prefill=JSON.parse(localStorage.getItem('yaa_manual_studio_prefill')||'null');
+ if(prefill){
+  $('title').value=String(prefill.title||'').slice(0,120);
+  $('script').value=String(prefill.script||'').slice(0,50000);
+  $('format').value=['long','short','both'].includes(prefill.format)?prefill.format:'both';
+  localStorage.removeItem('yaa_manual_studio_prefill');
+ }
+} catch { localStorage.removeItem('yaa_manual_studio_prefill'); }
 async function check(){
  try{
   const r=await fetch('/api/manual-studio/status');const j=await r.json();
