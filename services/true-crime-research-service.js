@@ -221,6 +221,59 @@ class TrueCrimeResearchService {
   }
 
 
+  async researchCase(lead, aiTextService, options = {}) {
+    const investigation = await this.investigateLead(lead, options);
+    const assessment = await this.assessEvidenceWithAI(lead, investigation, aiTextService);
+    const dossierResult = this.buildEvidenceDossier(lead, investigation, assessment);
+    return {
+      lead: { title: String(lead.title || ''), url: normalizeUrl(lead.url), category: lead.category || null },
+      investigation,
+      assessment,
+      dossier: dossierResult.dossier,
+      evidenceGate: dossierResult.validation,
+      editorialEligible: dossierResult.validation.eligible &&
+        assessment.editorialRecommendation === 'continue_research',
+      publicationEligible: false,
+      factualVerification: 'not_performed'
+    };
+  }
+
+  async researchCandidates(leads, aiTextService, options = {}) {
+    const maxCandidates = Math.min(10, Math.max(1, Number(options.maxCandidates || 5)));
+    const maxAccepted = Math.min(5, Math.max(1, Number(options.maxAccepted || 2)));
+    const accepted = [];
+    const discarded = [];
+    for (const lead of (Array.isArray(leads) ? leads : []).slice(0, maxCandidates)) {
+      try {
+        const result = await this.researchCase(lead, aiTextService, options);
+        if (result.editorialEligible) {
+          accepted.push(result);
+          if (accepted.length >= maxAccepted) break;
+        } else {
+          discarded.push({
+            title: String(lead?.title || '').slice(0, 250),
+            reason: result.assessment.editorialRecommendation !== 'continue_research'
+              ? result.assessment.editorialRecommendation
+              : result.evidenceGate.errors.join('; ') || 'Evidence gate did not pass'
+          });
+        }
+      } catch (error) {
+        discarded.push({
+          title: String(lead?.title || '').slice(0, 250),
+          reason: String(error.message || 'Research failed').slice(0, 500)
+        });
+      }
+    }
+    return {
+      accepted,
+      discarded,
+      candidatesProcessed: accepted.length + discarded.length,
+      publicationEligible: false,
+      factualVerification: 'not_performed',
+      note: 'Automatic triage only. Accepted dossiers are structurally traceable research packages, not factual verification or publication approval.'
+    };
+  }
+
   buildEvidenceDossier(lead, investigation, assessment) {
     const sources = Array.isArray(investigation?.collectedSources) ? investigation.collectedSources : [];
     const sourceByUrl = new Map(sources.map(source => [source.url, source]));
