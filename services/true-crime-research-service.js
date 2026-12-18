@@ -26,6 +26,22 @@ function readTag(block, tag) {
   return match ? decodeXml(match[1]).trim() : '';
 }
 
+function isTrustedPrimarySourceUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+    const trustedSuffixes = [
+      '.gov.br', '.jus.br', '.mp.br', '.def.br',
+      '.gov', '.gov.uk', '.gov.au', '.gov.ca',
+      '.police.uk', '.europa.eu'
+    ];
+    return trustedSuffixes.some(suffix => host === suffix.slice(1) || host.endsWith(suffix));
+  } catch (_error) {
+    return false;
+  }
+}
+
 function normalizeUrl(value) {
   try {
     const url = new URL(value);
@@ -129,6 +145,12 @@ class TrueCrimeResearchService {
     this.cacheExpiresAt = Date.now() + 30 * 60 * 1000;
     return deduped;
   }
+  buildPrimarySourceQuery(lead) {
+    const title = String(lead?.title || '').replace(/[“”\"'<>]/g, ' ').replace(/\\s+/g, ' ').trim();
+    if (!title) throw new Error('A lead title is required for primary-source research');
+    return '\"' + title.slice(0, 160) + '\" (site:gov.br OR site:jus.br OR site:mp.br OR site:def.br OR site:gov OR site:gov.uk OR site:police.uk OR site:europa.eu)';
+  }
+
   buildCorroborationQuery(lead) {
     const title = String(lead?.title || '').replace(/[“”"'<>]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!title) throw new Error('A lead title is required for corroboration research');
@@ -204,15 +226,22 @@ class TrueCrimeResearchService {
     const query = this.buildCorroborationQuery(lead);
     const regions = options.regions || [lead.region === 'Brazil' ? 'Brazil' : 'international', 'Brazil'];
     const uniqueRegions = [...new Set(regions)].filter(region => ['Brazil', 'international'].includes(region));
-    const searches = await Promise.allSettled(uniqueRegions.map(async region => {
-      const feedUrl = this.buildFeedUrl(query, region);
+    const primaryQuery = this.buildPrimarySourceQuery(lead);
+    const searchTasks = uniqueRegions.flatMap(region => [
+      { region, query, kind: 'secondary' },
+      { region, query: primaryQuery, kind: 'primary' }
+    ]);
+    const searches = await Promise.allSettled(searchTasks.map(async task => {
+      const feedUrl = this.buildFeedUrl(task.query, task.region);
       const xml = await this.fetchFeed(feedUrl);
-      return this.parseFeed(xml, lead.category || 'uncategorized', region, feedUrl);
+      return { kind: task.kind, reports: this.parseFeed(xml, lead.category || 'uncategorized', task.region, feedUrl) };
     }));
-    const reports = searches.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    const reports = searches.flatMap(result => result.status === 'fulfilled' ? result.value.reports : []);
+    const primarySourceReports = reports.filter(item => isTrustedPrimarySourceUrl(item.url));
+    const secondaryReports = reports.filter(item => !isTrustedPrimarySourceUrl(item.url));
     const originalUrl = normalizeUrl(lead.url);
     const originalPublisher = String(lead.publisher || '').trim().toLowerCase();
-    const uniqueReports = [...new Map(reports
+    const uniqueReports = [...new Map(secondaryReports
       .filter(item => item.url !== originalUrl)
       .map(item => [item.url, item])).values()];
     const publishers = [...new Set(uniqueReports.map(item => item.publisher.trim().toLowerCase()).filter(Boolean))];
@@ -221,8 +250,9 @@ class TrueCrimeResearchService {
     // Host grouping is a deduplication hint, not proof of source independence.
     const sourceCandidates = [
       { ...lead, url: originalUrl },
-      ...uniqueReports
-    ].slice(0, 6);
+      ...uniqueReports,
+      ...primarySourceReports
+    ].slice(0, 10);
     const sourceResults = await Promise.allSettled(sourceCandidates.map(item => {
       let hostname = '';
       try { hostname = new URL(item.url).hostname.toLowerCase(); } catch (_error) { /* rejected by collector */ }
@@ -231,7 +261,7 @@ class TrueCrimeResearchService {
         title: item.title,
         publisher: item.publisher || 'Publisher not identified',
         independenceGroup: hostname || 'unknown-publisher',
-        sourceType: 'secondary'
+        sourceType: isTrustedPrimarySourceUrl(item.url) ? 'primary' : 'secondary'
       });
     }));
     const collectedSources = sourceResults
@@ -244,9 +274,10 @@ class TrueCrimeResearchService {
       query,
       originalLead: { title: String(lead.title || ''), publisher: lead.publisher || null, url: originalUrl },
       corroboratingReports: uniqueReports,
+      primarySourceReports,
       collectedSources,
       sourceCollectionFailures,
-      sourceCollectionPolicy: 'Fetched excerpts are secondary-source material unless separately classified by a trusted primary-source registry. Host grouping does not prove independence.',
+      sourceCollectionPolicy: 'Primary classification is a conservative HTTPS domain-suffix heuristic for official public-sector domains; it identifies the source type, not the truth of the underlying claim. Host grouping does not prove independence.',
       distinctPublisherCount: publishers.length + (originalPublisher ? 1 : 0),
       searchRegions: uniqueRegions,
       searchFailures: searches.filter(result => result.status === 'rejected').length,
@@ -265,4 +296,4 @@ class TrueCrimeResearchService {
 
 }
 
-module.exports = { TrueCrimeResearchService, CATEGORY_QUERIES };
+module.exports = { TrueCrimeResearchService, CATEGORY_QUERIES, isTrustedPrimarySourceUrl };
