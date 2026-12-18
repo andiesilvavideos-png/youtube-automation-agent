@@ -267,6 +267,9 @@ class ContentStrategyAgent {
 
   async generateContentStrategy(requestedTopic = null) {
     try {
+      if (this.channelProfile?.editorial?.niche === 'true_crime') {
+        throw new Error('True Crime generation is blocked until an automatically researched, claim-level evidence dossier passes the editorial gate. RSS discovery leads are not production evidence.');
+      }
       let topic, angle, targetAudience, contentType;
 
       const aiStrategy = await this.generateContentStrategyWithAI(requestedTopic);
@@ -375,6 +378,12 @@ class ContentStrategyAgent {
       }))
     };
 
+    if (this.channelProfile?.editorial?.niche === 'true_crime') {
+      research.planningStatus = 'blocked_unverified_discovery_leads';
+      research.planBlockedReason = 'True Crime discovery leads cannot become production plans until a claim-level evidence dossier passes the editorial gate.';
+      return { research, plan: [] };
+    }
+
     let plan = await this.generateAutonomousPlanWithAI(channelStrategy, research, targetCount);
     plan = this.normalizeAutonomousPlan(plan, channelStrategy, targetCount, research);
     if (plan.length < targetCount) {
@@ -423,6 +432,8 @@ Do not invent trend data, statistics, sources, URLs, or factual claims. Use only
 
   buildFallbackAutonomousPlan(channelStrategy, research, targetCount) {
     if (this.channelProfile?.editorial?.niche === 'true_crime') {
+      return [];
+      /* Discovery-only RSS items are never eligible for fallback planning.
       return research.signals
         .filter(signal => (signal.evidence || []).some(source => source.url))
         .slice(0, targetCount)
@@ -579,6 +590,9 @@ Avoid fabricated claims and unsupported numbers.`;
     return allowed.has(titleCased) ? titleCased : this.selectContentType(topic);
   }
   selectOptimalTopic() {
+    if (this.channelProfile?.editorial?.niche === 'true_crime') {
+      throw new Error('True Crime topic selection requires a validated evidence dossier; discovery leads cannot be selected for production.');
+    }
     // Use scoring algorithm to select best topic
     const recentTopics = this.getRecentTopics();
 
