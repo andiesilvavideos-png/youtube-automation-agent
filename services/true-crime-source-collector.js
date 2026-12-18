@@ -46,9 +46,11 @@ function isPublicAddress(address) {
 }
 
 async function resolvePublicAddresses(hostname, lookup = dns.lookup) {
-  const records = net.isIP(hostname)
-    ? [{ address: hostname, family: net.isIP(hostname) }]
-    : await lookup(hostname, { all: true, verbatim: true });
+  const normalizedHost = String(hostname || '').replace(/^\\[|\\]$/g, '');
+  const family = net.isIP(normalizedHost);
+  const records = family
+    ? [{ address: normalizedHost, family }]
+    : await lookup(normalizedHost, { all: true, verbatim: true });
   if (!Array.isArray(records) || records.length === 0 || records.some(record => !isPublicAddress(record.address))) {
     throw new Error('Source hostname resolves to a non-public or unsupported IP address');
   }
