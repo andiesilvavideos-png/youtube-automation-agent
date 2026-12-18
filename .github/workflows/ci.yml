@@ -31,5 +31,14 @@ jobs:
       - name: Safety policy regression tests
         run: npm run test:safety-policy
 
+      - name: True Crime research regression tests
+        run: npm run test:true-crime-research
+
+      - name: True Crime editorial regression tests
+        run: npm run test:true-crime-editorial
+
+      - name: True Crime autonomy gate regression tests
+        run: npm run test:true-crime-autonomy
+
       - name: Test
         run: npm test
