@@ -34,7 +34,11 @@ test('rejects non-http links and items without titles', () => {
 
 
 test('investigateLead labels cross-report discovery as corroboration, never factual verification', async () => {
-  const service = new TrueCrimeResearchService();
+  const service = new TrueCrimeResearchService({
+    sourceCollector: {
+      collect: async source => ({ ...source, excerpt: 'Retrieved source excerpt for a documented investigation.', contentHash: 'a'.repeat(64), factualVerification: 'not_performed' })
+    }
+  });
   service.fetchFeed = async (url) => {
     if (url.includes('hl=pt-BR')) return `<rss><channel><item>
       <title>Outra reportagem sobre o caso</title>
@@ -57,6 +61,10 @@ test('investigateLead labels cross-report discovery as corroboration, never fact
   assert.equal(result.publicationEligible, false);
   assert.equal(result.corroboratingReports.length, 1);
   assert.equal(result.distinctPublisherCount, 2);
+  assert.equal(result.collectedSources.length, 2);
+  assert.equal(result.collectedSources[0].sourceType, 'secondary');
+  assert.equal(result.sourceCollectionFailures, 0);
+  assert.equal(result.publicationEligible, false);
 });
 
 test('investigateLead rejects invalid lead URLs', async () => {
