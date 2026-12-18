@@ -559,6 +559,38 @@ class YouTubeAutomationAgent {
         }
         value.strategyContext[key] = body.strategyContext[key].trim();
       }
+
+      // Autonomous True Crime plans carry a bounded source catalog. Preserve it in
+      // generation_jobs.details so the script stage and recovery path retain provenance.
+      if (body.strategyContext.researchSources !== undefined) {
+        if (!Array.isArray(body.strategyContext.researchSources) || body.strategyContext.researchSources.length > 20) {
+          return { valid: false, status: 400, error: 'strategyContext.researchSources must be an array with at most 20 sources' };
+        }
+        value.strategyContext.researchSources = [];
+        for (const [index, source] of body.strategyContext.researchSources.entries()) {
+          if (!source || typeof source !== 'object' || Array.isArray(source)) {
+            return { valid: false, status: 400, error: `strategyContext.researchSources[${index}] must be an object` };
+          }
+          const url = String(source.url || '').trim();
+          let parsedUrl;
+          try { parsedUrl = new URL(url); } catch (_error) {
+            return { valid: false, status: 400, error: `strategyContext.researchSources[${index}].url must be a valid HTTP(S) URL` };
+          }
+          if (!['http:', 'https:'].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) {
+            return { valid: false, status: 400, error: `strategyContext.researchSources[${index}].url must be a valid HTTP(S) URL without credentials` };
+          }
+          const bounded = {};
+          for (const [key, max] of Object.entries({ title: 250, publisher: 160, publishedAt: 80, sourceType: 60, category: 80, region: 40 })) {
+            if (source[key] === undefined || source[key] === null) continue;
+            if (typeof source[key] !== 'string' || source[key].length > max) {
+              return { valid: false, status: 400, error: `strategyContext.researchSources[${index}].${key} must be a string of ${max} characters or less` };
+            }
+            bounded[key] = source[key].trim();
+          }
+          bounded.url = parsedUrl.toString();
+          value.strategyContext.researchSources.push(bounded);
+        }
+      }
     }
 
     if (body.captionStyle !== undefined && body.captionStyle !== null && body.captionStyle !== '') {
