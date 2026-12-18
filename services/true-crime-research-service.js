@@ -243,7 +243,22 @@ class TrueCrimeResearchService {
     const maxAccepted = Math.min(5, Math.max(1, Number(options.maxAccepted || 2)));
     const accepted = [];
     const discarded = [];
-    for (const lead of (Array.isArray(leads) ? leads : []).slice(0, maxCandidates)) {
+    const candidates = (Array.isArray(leads) ? leads : []).slice(0, maxCandidates);
+    if (!aiTextService || typeof aiTextService.generateText !== 'function' ||
+        (typeof aiTextService.isAvailable === 'function' && !aiTextService.isAvailable())) {
+      return {
+        accepted,
+        discarded: candidates.map(lead => ({
+          title: String(lead?.title || '').slice(0, 250),
+          reason: 'AI text service unavailable for claim-level evidence triage'
+        })),
+        candidatesProcessed: candidates.length,
+        publicationEligible: false,
+        factualVerification: 'not_performed',
+        note: 'No candidate was investigated or promoted because claim-level triage was unavailable.'
+      };
+    }
+    for (const lead of candidates) {
       try {
         const result = await this.researchCase(lead, aiTextService, options);
         if (result.editorialEligible) {
