@@ -1,6 +1,8 @@
 'use strict';
 
 const { TrueCrimeSourceCollector } = require('./true-crime-source-collector');
+const crypto = require('node:crypto');
+const { TrueCrimeEvidenceGate } = require('./true-crime-evidence-gate');
 
 const CATEGORY_QUERIES = [
   { category: 'unsolved_crimes', pt: '"crime sem solução" OR "caso não solucionado" OR "cold case"', en: '"unsolved murder" OR "cold case"' },
@@ -218,6 +220,46 @@ class TrueCrimeResearchService {
     };
   }
 
+
+  buildEvidenceDossier(lead, investigation, assessment) {
+    const sources = Array.isArray(investigation?.collectedSources) ? investigation.collectedSources : [];
+    const sourceByUrl = new Map(sources.map(source => [source.url, source]));
+    const claims = (Array.isArray(assessment?.claims) ? assessment.claims : [])
+      .slice(0, 60)
+      .map(claim => ({
+        text: String(claim.claim || '').trim().slice(0, 1000),
+        status: claim.status,
+        evidenceIds: [...new Set((Array.isArray(claim.sourceUrls) ? claim.sourceUrls : [])
+          .map(url => sourceByUrl.get(url)?.id)
+          .filter(Boolean))]
+      }))
+      .filter(claim => claim.text);
+
+    const caseId = crypto.createHash('sha256')
+      .update(String(lead?.url || lead?.title || 'unknown-case'))
+      .digest('hex')
+      .slice(0, 24);
+    const dossier = {
+      schemaVersion: 1,
+      status: 'ready_for_editorial_gate',
+      caseId,
+      createdAt: new Date().toISOString(),
+      sources,
+      claims,
+      assessmentType: 'ai_assisted_evidence_triage',
+      editorialRecommendation: assessment?.editorialRecommendation || 'insufficient_evidence',
+      missingEvidence: Array.isArray(assessment?.missingEvidence) ? assessment.missingEvidence.slice(0, 40) : [],
+      legalStatusCaveats: Array.isArray(assessment?.legalStatusCaveats) ? assessment.legalStatusCaveats.slice(0, 30) : [],
+      factualVerification: 'not_performed',
+      publicationEligible: false
+    };
+    const validation = new TrueCrimeEvidenceGate().validate(dossier);
+    return {
+      dossier,
+      validation,
+      note: 'A structurally traceable dossier is not factual verification and never authorizes publication. AI-supported claims must remain attributed to their cited sources.'
+    };
+  }
 
   async investigateLead(lead, options = {}) {
     if (!lead || typeof lead !== 'object' || !normalizeUrl(lead.url)) {
