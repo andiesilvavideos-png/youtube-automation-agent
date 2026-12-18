@@ -126,6 +126,52 @@ class TrueCrimeResearchService {
     this.cacheExpiresAt = Date.now() + 30 * 60 * 1000;
     return deduped;
   }
+  buildCorroborationQuery(lead) {
+    const title = String(lead?.title || '').replace(/[“”"'<>]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!title) throw new Error('A lead title is required for corroboration research');
+    return '"' + title.slice(0, 180) + '"';
+  }
+
+  async investigateLead(lead, options = {}) {
+    if (!lead || typeof lead !== 'object' || !normalizeUrl(lead.url)) {
+      throw new Error('A lead with a valid HTTP or HTTPS URL is required');
+    }
+    const query = this.buildCorroborationQuery(lead);
+    const regions = options.regions || [lead.region === 'Brazil' ? 'Brazil' : 'international', 'Brazil'];
+    const uniqueRegions = [...new Set(regions)].filter(region => ['Brazil', 'international'].includes(region));
+    const searches = await Promise.allSettled(uniqueRegions.map(async region => {
+      const feedUrl = this.buildFeedUrl(query, region);
+      const xml = await this.fetchFeed(feedUrl);
+      return this.parseFeed(xml, lead.category || 'uncategorized', region, feedUrl);
+    }));
+    const reports = searches.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    const originalUrl = normalizeUrl(lead.url);
+    const originalPublisher = String(lead.publisher || '').trim().toLowerCase();
+    const uniqueReports = [...new Map(reports
+      .filter(item => item.url !== originalUrl)
+      .map(item => [item.url, item])).values()];
+    const publishers = [...new Set(uniqueReports.map(item => item.publisher.trim().toLowerCase()).filter(Boolean))];
+    const report = {
+      investigatedAt: new Date().toISOString(),
+      query,
+      originalLead: { title: String(lead.title || ''), publisher: lead.publisher || null, url: originalUrl },
+      corroboratingReports: uniqueReports,
+      distinctPublisherCount: publishers.length + (originalPublisher ? 1 : 0),
+      searchRegions: uniqueRegions,
+      searchFailures: searches.filter(result => result.status === 'rejected').length,
+      status: 'discovery_corroboration_only',
+      factualVerification: 'not_performed',
+      primarySourceVerificationRequired: true,
+      publicationEligible: false,
+      limitations: [
+        'Search-result overlap is not proof that reports are independent or factually accurate.',
+        'RSS metadata does not establish the truth of allegations, identities, dates, legal status, or chronology.',
+        'A human-independent primary-source and claim-level verification stage is still required before publication.'
+      ]
+    };
+    return report;
+  }
+
 }
 
 module.exports = { TrueCrimeResearchService, CATEGORY_QUERIES };
