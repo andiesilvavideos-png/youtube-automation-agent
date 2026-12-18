@@ -30,7 +30,7 @@ function isTrustedPrimarySourceUrl(value) {
   try {
     const url = new URL(String(value || ''));
     if (url.protocol !== 'https:') return false;
-    const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     const trustedSuffixes = [
       '.gov.br', '.jus.br', '.mp.br', '.def.br',
       '.gov', '.gov.uk', '.gov.au', '.gov.ca',
@@ -146,7 +146,7 @@ class TrueCrimeResearchService {
     return deduped;
   }
   buildPrimarySourceQuery(lead) {
-    const title = String(lead?.title || '').replace(/[“”\"'<>]/g, ' ').replace(/\\s+/g, ' ').trim();
+    const title = String(lead?.title || '').replace(/[“”\"'<>]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!title) throw new Error('A lead title is required for primary-source research');
     return '\"' + title.slice(0, 160) + '\" (site:gov.br OR site:jus.br OR site:mp.br OR site:def.br OR site:gov OR site:gov.uk OR site:police.uk OR site:europa.eu)';
   }
@@ -237,7 +237,9 @@ class TrueCrimeResearchService {
       return { kind: task.kind, reports: this.parseFeed(xml, lead.category || 'uncategorized', task.region, feedUrl) };
     }));
     const reports = searches.flatMap(result => result.status === 'fulfilled' ? result.value.reports : []);
-    const primarySourceReports = reports.filter(item => isTrustedPrimarySourceUrl(item.url));
+    const primarySourceReports = [...new Map(reports
+      .filter(item => isTrustedPrimarySourceUrl(item.url))
+      .map(item => [item.url, item])).values()];
     const secondaryReports = reports.filter(item => !isTrustedPrimarySourceUrl(item.url));
     const originalUrl = normalizeUrl(lead.url);
     const originalPublisher = String(lead.publisher || '').trim().toLowerCase();
@@ -246,7 +248,7 @@ class TrueCrimeResearchService {
       .map(item => [item.url, item])).values()];
     const publishers = [...new Set(uniqueReports.map(item => item.publisher.trim().toLowerCase()).filter(Boolean))];
     // Retrieve bounded article text for editorial triage. RSS publisher labels remain
-    // discovery metadata; every fetched item is conservatively classified as secondary.
+    // discovery metadata; official-domain results are only classified as primary-source material.
     // Host grouping is a deduplication hint, not proof of source independence.
     const sourceCandidates = [
       { ...lead, url: originalUrl },
