@@ -122,6 +122,38 @@ test('keeps dossiers ineligible when claim evidence lacks a primary source', () 
   assert.equal(result.dossier.publicationEligible, false);
 });
 
+test('automatically discards weak research candidates and continues to the next lead', async () => {
+  const service = new TrueCrimeResearchService();
+  const visited = [];
+  service.researchCase = async lead => {
+    visited.push(lead.title);
+    if (lead.title === 'Weak lead') {
+      return {
+        lead, editorialEligible: false,
+        assessment: { editorialRecommendation: 'insufficient_evidence' },
+        evidenceGate: { errors: ['Missing primary evidence'] },
+        publicationEligible: false
+      };
+    }
+    return {
+      lead, editorialEligible: true,
+      assessment: { editorialRecommendation: 'continue_research' },
+      evidenceGate: { eligible: true, errors: [] },
+      publicationEligible: false
+    };
+  };
+  const result = await service.researchCandidates([
+    { title: 'Weak lead' },
+    { title: 'Supported lead' },
+    { title: 'Not processed' }
+  ], {}, { maxCandidates: 3, maxAccepted: 1 });
+  assert.deepEqual(visited, ['Weak lead', 'Supported lead']);
+  assert.equal(result.discarded.length, 1);
+  assert.equal(result.accepted.length, 1);
+  assert.equal(result.publicationEligible, false);
+  assert.equal(result.factualVerification, 'not_performed');
+});
+
 test('investigateLead rejects invalid lead URLs', async () => {
   const service = new TrueCrimeResearchService();
   await assert.rejects(
