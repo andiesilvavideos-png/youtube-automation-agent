@@ -11,7 +11,7 @@ const html = '<html><head><title>Relatório público do caso</title></head><body
 test('classifies public and non-public IPv4 and IPv6 addresses', () => {
   assert.equal(isPublicAddress('8.8.8.8'), true);
   assert.equal(isPublicAddress('2606:4700:4700::1111'), true);
-  for (const address of ['127.0.0.1', '10.0.0.8', '172.20.0.1', '192.168.1.1', '169.254.1.1', '100.64.0.1', '::1', 'fe80::1', 'fc00::1', '2001:db8::1']) {
+  for (const address of ['127.0.0.1', '10.0.0.8', '172.20.0.1', '192.168.1.1', '169.254.1.1', '100.64.0.1', '::1', 'fe80::1', 'fc00::1', '2001:db8::1', '2001:20::1', '2002:c000:0204::1', '3fff::1']) {
     assert.equal(isPublicAddress(address), false, address);
   }
 });
@@ -65,6 +65,26 @@ test('validates every redirect destination and rejects insecure or private targe
     sourceType: 'secondary'
   }), /non-public/);
   assert.deepEqual(visited, ['news.example.org']);
+});
+
+
+test('normalizes whitespace in plain-text excerpts', async () => {
+  const body = 'A public record describes the investigation.\\n\\nIt also documents the official procedural status and the next public steps.';
+  const collector = new TrueCrimeSourceCollector({
+    lookup: publicLookup,
+    request: async () => ({
+      statusCode: 200,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      body
+    })
+  });
+  const source = await collector.collect({
+    url: 'https://records.example.org/case.txt',
+    publisher: 'Public Records',
+    independenceGroup: 'records.example.org',
+    sourceType: 'primary'
+  });
+  assert.doesNotMatch(source.excerpt, /\\s{2,}/);
 });
 
 test('rejects non-HTTPS URLs, nonstandard ports, and non-text responses', async () => {
