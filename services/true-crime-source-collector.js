@@ -57,7 +57,7 @@ async function resolvePublicAddresses(hostname, lookup = dns.lookup) {
   return records;
 }
 
-async function robotsAllows(robotsText, pathname, agentName = 'YouTubeAutomationAgent') {
+function robotsAllows(robotsText, pathname, agentName = 'YouTubeAutomationAgent') {
   const groups = [];
   let agents = [];
   let rules = [];
@@ -66,7 +66,7 @@ async function robotsAllows(robotsText, pathname, agentName = 'YouTubeAutomation
     agents = [];
     rules = [];
   };
-  for (const rawLine of String(robotsText || '').split(/\\r?\\n/)) {
+  for (const rawLine of String(robotsText || '').split(/\r?\n/)) {
     const line = rawLine.replace(/#.*$/, '').trim();
     if (!line) continue;
     const separator = line.indexOf(':');
@@ -92,7 +92,7 @@ async function robotsAllows(robotsText, pathname, agentName = 'YouTubeAutomation
   return applicable.filter(rule => rule.path.length === longest).some(rule => rule.allow);
 }
 
-function requestBounded(url, lookup = dns.lookup) {
+async function requestBounded(url, lookup = dns.lookup) {
   const records = await resolvePublicAddresses(url.hostname, lookup);
   const selected = records[0];
   return new Promise((resolve, reject) => {
