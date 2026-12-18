@@ -18,7 +18,7 @@ test('classifies public and non-public IPv4 and IPv6 addresses', () => {
 });
 
 test('respects robots.txt allow and disallow rules', () => {
-  const robots = 'User-agent: *\\nDisallow: /private\\nAllow: /private/public';
+  const robots = 'User-agent: *\nDisallow: /private\nAllow: /private/public';
   assert.equal(robotsAllows(robots, '/public/article'), true);
   assert.equal(robotsAllows(robots, '/private/case'), false);
   assert.equal(robotsAllows(robots, '/private/public/summary'), true);
@@ -30,7 +30,7 @@ test('blocks article retrieval when robots.txt disallows the requested path', as
     lookup: publicLookup,
     request: async url => {
       if (url.pathname === '/robots.txt') {
-        return { statusCode: 200, headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\\nDisallow: /restricted' };
+        return { statusCode: 200, headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\nDisallow: /restricted' };
       }
       articleRequested = true;
       return { statusCode: 200, headers: { 'content-type': 'text/html' }, body: html };
@@ -105,6 +105,7 @@ test('normalizes whitespace in plain-text excerpts', async () => {
   const body = 'A public record describes the investigation.\n\nIt also documents the official procedural status and the next public steps.';
   const collector = new TrueCrimeSourceCollector({
     lookup: publicLookup,
+    robotsChecker: async () => true,
     request: async () => ({
       statusCode: 200,
       headers: { 'content-type': 'text/plain; charset=utf-8' },
@@ -121,7 +122,7 @@ test('normalizes whitespace in plain-text excerpts', async () => {
 });
 
 test('rejects non-HTTPS URLs, nonstandard ports, and non-text responses', async () => {
-  const collector = new TrueCrimeSourceCollector({ lookup: publicLookup, request: async () => ({
+  const collector = new TrueCrimeSourceCollector({ lookup: publicLookup, robotsChecker: async () => true, request: async () => ({
     statusCode: 200, headers: { 'content-type': 'application/pdf' }, body: 'binary'
   }) });
   await assert.rejects(() => collector.fetchArticle('http://news.example.org/case'), /HTTPS/);
