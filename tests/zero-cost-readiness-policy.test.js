@@ -46,15 +46,20 @@ test('readiness accepts fresh runs when every blocking check passed', async () =
   await assert.doesNotReject(service.assertReady('Autonomous publishing'));
 });
 
-test('cloud text credentials are ignored unless paid APIs are explicitly enabled', () => {
+test('Gemini credentials remain available for free-tier text while paid providers stay disabled', () => {
   const previous = process.env.ALLOW_PAID_APIS;
   delete process.env.ALLOW_PAID_APIS;
   try {
-    const service = new AITextService({
-      openai: { apiKey: 'test-key' },
-      gemini: { apiKey: 'test-key' }
+    const gemini = new AITextService({
+      gemini: { apiKey: 'test-key', model: 'gemini-3.5-flash-lite' }
     }, { allowEnvFallback: false });
-    assert.equal(service.isAvailable(), false);
+    assert.equal(gemini.isAvailable(), true);
+    assert.equal(gemini.providerName, 'Google Gemini');
+
+    const openai = new AITextService({
+      openai: { apiKey: 'test-key' }
+    }, { allowEnvFallback: false });
+    assert.equal(openai.isAvailable(), false);
   } finally {
     if (previous === undefined) delete process.env.ALLOW_PAID_APIS;
     else process.env.ALLOW_PAID_APIS = previous;
