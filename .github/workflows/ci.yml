@@ -40,5 +40,8 @@ jobs:
       - name: True Crime autonomy gate regression tests
         run: npm run test:true-crime-autonomy
 
+      - name: True Crime evidence dossier gate regression tests
+        run: npm run test:true-crime-evidence-gate
+
       - name: Test
         run: npm test
