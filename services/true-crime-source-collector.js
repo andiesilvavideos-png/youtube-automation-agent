@@ -57,16 +57,10 @@ async function resolvePublicAddresses(hostname, lookup = dns.lookup) {
   return records;
 }
 
-function requestBounded(url, lookup = dns.lookup) {
-  return new Promise(async (resolve, reject) => {
-    let records;
-    try {
-      records = await resolvePublicAddresses(url.hostname, lookup);
-    } catch (error) {
-      reject(error);
-      return;
-    }
-    const selected = records[0];
+async function requestBounded(url, lookup = dns.lookup) {
+  const records = await resolvePublicAddresses(url.hostname, lookup);
+  const selected = records[0];
+  return new Promise((resolve, reject) => {
     const request = https.request(url, {
       method: 'GET',
       headers: {
