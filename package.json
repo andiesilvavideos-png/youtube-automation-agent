@@ -28,7 +28,11 @@
     "lint": "eslint .",
     "test:true-crime-research": "node --test tests/true-crime-research-service.test.js",
     "test:true-crime-editorial": "node --test tests/true-crime-editorial-service.test.js",
-    "test:safety-policy": "node --test tests/zero-cost-readiness-policy.test.js"
+    "test:safety-policy": "node --test tests/zero-cost-readiness-policy.test.js",
+    "test:true-crime-autonomy": "node --test tests/true-crime-autonomy-gate.test.js",
+    "test:true-crime-evidence-gate": "node --test tests/true-crime-evidence-gate.test.js",
+    "test:research-source-validation": "node --test tests/generation-research-sources-validation.test.js",
+    "test:true-crime-source-collector": "node --test tests/true-crime-source-collector.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.9.0",

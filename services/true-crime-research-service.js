@@ -1,5 +1,9 @@
 'use strict';
 
+const { TrueCrimeSourceCollector } = require('./true-crime-source-collector');
+const crypto = require('node:crypto');
+const { TrueCrimeEvidenceGate } = require('./true-crime-evidence-gate');
+
 const CATEGORY_QUERIES = [
   { category: 'unsolved_crimes', pt: '"crime sem solução" OR "caso não solucionado" OR "cold case"', en: '"unsolved murder" OR "cold case"' },
   { category: 'police_investigations', pt: '"investigação policial" OR "operação policial" OR "inquérito"', en: '"police investigation" OR "criminal investigation"' },
@@ -24,6 +28,22 @@ function readTag(block, tag) {
   return match ? decodeXml(match[1]).trim() : '';
 }
 
+function isTrustedPrimarySourceUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:') return false;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const trustedSuffixes = [
+      '.gov.br', '.jus.br', '.mp.br', '.def.br',
+      '.gov', '.gov.uk', '.gov.au', '.gov.ca',
+      '.police.uk', '.europa.eu'
+    ];
+    return trustedSuffixes.some(suffix => host === suffix.slice(1) || host.endsWith(suffix));
+  } catch (_error) {
+    return false;
+  }
+}
+
 function normalizeUrl(value) {
   try {
     const url = new URL(value);
@@ -39,6 +59,7 @@ class TrueCrimeResearchService {
     this.logger = options.logger || console;
     this.timeoutMs = Math.max(3000, Number(options.timeoutMs || 12000));
     this.maxItemsPerFeed = Math.min(30, Math.max(5, Number(options.maxItemsPerFeed || 15)));
+    this.sourceCollector = options.sourceCollector || new TrueCrimeSourceCollector();
     this.cache = null;
     this.cacheExpiresAt = 0;
   }
@@ -126,6 +147,12 @@ class TrueCrimeResearchService {
     this.cacheExpiresAt = Date.now() + 30 * 60 * 1000;
     return deduped;
   }
+  buildPrimarySourceQuery(lead) {
+    const title = String(lead?.title || '').replace(/[“”\"'<>]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!title) throw new Error('A lead title is required for primary-source research');
+    return '\"' + title.slice(0, 160) + '\" (site:gov.br OR site:jus.br OR site:mp.br OR site:def.br OR site:gov OR site:gov.uk OR site:police.uk OR site:europa.eu)';
+  }
+
   buildCorroborationQuery(lead) {
     const title = String(lead?.title || '').replace(/[“”"'<>]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!title) throw new Error('A lead title is required for corroboration research');
@@ -194,6 +221,114 @@ class TrueCrimeResearchService {
   }
 
 
+  async researchCase(lead, aiTextService, options = {}) {
+    const investigation = await this.investigateLead(lead, options);
+    const assessment = await this.assessEvidenceWithAI(lead, investigation, aiTextService);
+    const dossierResult = this.buildEvidenceDossier(lead, investigation, assessment);
+    return {
+      lead: { title: String(lead.title || ''), url: normalizeUrl(lead.url), category: lead.category || null },
+      investigation,
+      assessment,
+      dossier: dossierResult.dossier,
+      evidenceGate: dossierResult.validation,
+      editorialEligible: dossierResult.validation.eligible &&
+        assessment.editorialRecommendation === 'continue_research',
+      publicationEligible: false,
+      factualVerification: 'not_performed'
+    };
+  }
+
+  async researchCandidates(leads, aiTextService, options = {}) {
+    const maxCandidates = Math.min(10, Math.max(1, Number(options.maxCandidates || 5)));
+    const maxAccepted = Math.min(5, Math.max(1, Number(options.maxAccepted || 2)));
+    const accepted = [];
+    const discarded = [];
+    const candidates = (Array.isArray(leads) ? leads : []).slice(0, maxCandidates);
+    if (!aiTextService || typeof aiTextService.generateText !== 'function' ||
+        (typeof aiTextService.isAvailable === 'function' && !aiTextService.isAvailable())) {
+      return {
+        accepted,
+        discarded: candidates.map(lead => ({
+          title: String(lead?.title || '').slice(0, 250),
+          reason: 'AI text service unavailable for claim-level evidence triage'
+        })),
+        candidatesProcessed: candidates.length,
+        publicationEligible: false,
+        factualVerification: 'not_performed',
+        note: 'No candidate was investigated or promoted because claim-level triage was unavailable.'
+      };
+    }
+    for (const lead of candidates) {
+      try {
+        const result = await this.researchCase(lead, aiTextService, options);
+        if (result.editorialEligible) {
+          accepted.push(result);
+          if (accepted.length >= maxAccepted) break;
+        } else {
+          discarded.push({
+            title: String(lead?.title || '').slice(0, 250),
+            reason: result.assessment.editorialRecommendation !== 'continue_research'
+              ? result.assessment.editorialRecommendation
+              : result.evidenceGate.errors.join('; ') || 'Evidence gate did not pass'
+          });
+        }
+      } catch (error) {
+        discarded.push({
+          title: String(lead?.title || '').slice(0, 250),
+          reason: String(error.message || 'Research failed').slice(0, 500)
+        });
+      }
+    }
+    return {
+      accepted,
+      discarded,
+      candidatesProcessed: accepted.length + discarded.length,
+      publicationEligible: false,
+      factualVerification: 'not_performed',
+      note: 'Automatic triage only. Accepted dossiers are structurally traceable research packages, not factual verification or publication approval.'
+    };
+  }
+
+  buildEvidenceDossier(lead, investigation, assessment) {
+    const sources = Array.isArray(investigation?.collectedSources) ? investigation.collectedSources : [];
+    const sourceByUrl = new Map(sources.map(source => [source.url, source]));
+    const claims = (Array.isArray(assessment?.claims) ? assessment.claims : [])
+      .slice(0, 60)
+      .map(claim => ({
+        text: String(claim.claim || '').trim().slice(0, 1000),
+        status: claim.status,
+        evidenceIds: [...new Set((Array.isArray(claim.sourceUrls) ? claim.sourceUrls : [])
+          .map(url => sourceByUrl.get(url)?.id)
+          .filter(Boolean))]
+      }))
+      .filter(claim => claim.text);
+
+    const caseId = crypto.createHash('sha256')
+      .update(String(lead?.url || lead?.title || 'unknown-case'))
+      .digest('hex')
+      .slice(0, 24);
+    const dossier = {
+      schemaVersion: 1,
+      status: 'ready_for_editorial_gate',
+      caseId,
+      createdAt: new Date().toISOString(),
+      sources,
+      claims,
+      assessmentType: 'ai_assisted_evidence_triage',
+      editorialRecommendation: assessment?.editorialRecommendation || 'insufficient_evidence',
+      missingEvidence: Array.isArray(assessment?.missingEvidence) ? assessment.missingEvidence.slice(0, 40) : [],
+      legalStatusCaveats: Array.isArray(assessment?.legalStatusCaveats) ? assessment.legalStatusCaveats.slice(0, 30) : [],
+      factualVerification: 'not_performed',
+      publicationEligible: false
+    };
+    const validation = new TrueCrimeEvidenceGate().validate(dossier);
+    return {
+      dossier,
+      validation,
+      note: 'A structurally traceable dossier is not factual verification and never authorizes publication. AI-supported claims must remain attributed to their cited sources.'
+    };
+  }
+
   async investigateLead(lead, options = {}) {
     if (!lead || typeof lead !== 'object' || !normalizeUrl(lead.url)) {
       throw new Error('A lead with a valid HTTP or HTTPS URL is required');
@@ -201,23 +336,60 @@ class TrueCrimeResearchService {
     const query = this.buildCorroborationQuery(lead);
     const regions = options.regions || [lead.region === 'Brazil' ? 'Brazil' : 'international', 'Brazil'];
     const uniqueRegions = [...new Set(regions)].filter(region => ['Brazil', 'international'].includes(region));
-    const searches = await Promise.allSettled(uniqueRegions.map(async region => {
-      const feedUrl = this.buildFeedUrl(query, region);
+    const primaryQuery = this.buildPrimarySourceQuery(lead);
+    const searchTasks = uniqueRegions.flatMap(region => [
+      { region, query, kind: 'secondary' },
+      { region, query: primaryQuery, kind: 'primary' }
+    ]);
+    const searches = await Promise.allSettled(searchTasks.map(async task => {
+      const feedUrl = this.buildFeedUrl(task.query, task.region);
       const xml = await this.fetchFeed(feedUrl);
-      return this.parseFeed(xml, lead.category || 'uncategorized', region, feedUrl);
+      return { kind: task.kind, reports: this.parseFeed(xml, lead.category || 'uncategorized', task.region, feedUrl) };
     }));
-    const reports = searches.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+    const reports = searches.flatMap(result => result.status === 'fulfilled' ? result.value.reports : []);
+    const primarySourceReports = [...new Map(reports
+      .filter(item => isTrustedPrimarySourceUrl(item.url))
+      .map(item => [item.url, item])).values()];
+    const secondaryReports = reports.filter(item => !isTrustedPrimarySourceUrl(item.url));
     const originalUrl = normalizeUrl(lead.url);
     const originalPublisher = String(lead.publisher || '').trim().toLowerCase();
-    const uniqueReports = [...new Map(reports
+    const uniqueReports = [...new Map(secondaryReports
       .filter(item => item.url !== originalUrl)
       .map(item => [item.url, item])).values()];
     const publishers = [...new Set(uniqueReports.map(item => item.publisher.trim().toLowerCase()).filter(Boolean))];
+    // Retrieve bounded article text for editorial triage. RSS publisher labels remain
+    // discovery metadata; official-domain results are only classified as primary-source material.
+    // Host grouping is a deduplication hint, not proof of source independence.
+    const sourceCandidates = [
+      { ...lead, url: originalUrl },
+      ...uniqueReports,
+      ...primarySourceReports
+    ].slice(0, 10);
+    const sourceResults = await Promise.allSettled(sourceCandidates.map(item => {
+      let hostname = '';
+      try { hostname = new URL(item.url).hostname.toLowerCase(); } catch (_error) { /* rejected by collector */ }
+      return this.sourceCollector.collect({
+        url: item.url,
+        title: item.title,
+        publisher: item.publisher || 'Publisher not identified',
+        independenceGroup: hostname || 'unknown-publisher',
+        sourceType: isTrustedPrimarySourceUrl(item.url) ? 'primary' : 'secondary'
+      });
+    }));
+    const collectedSources = sourceResults
+      .filter(result => result.status === 'fulfilled')
+      .map(result => result.value);
+    const sourceCollectionFailures = sourceResults.filter(result => result.status === 'rejected').length;
+
     const report = {
       investigatedAt: new Date().toISOString(),
       query,
       originalLead: { title: String(lead.title || ''), publisher: lead.publisher || null, url: originalUrl },
       corroboratingReports: uniqueReports,
+      primarySourceReports,
+      collectedSources,
+      sourceCollectionFailures,
+      sourceCollectionPolicy: 'Primary classification is a conservative HTTPS domain-suffix heuristic for official public-sector domains; it identifies the source type, not the truth of the underlying claim. Host grouping does not prove independence.',
       distinctPublisherCount: publishers.length + (originalPublisher ? 1 : 0),
       searchRegions: uniqueRegions,
       searchFailures: searches.filter(result => result.status === 'rejected').length,
@@ -236,4 +408,4 @@ class TrueCrimeResearchService {
 
 }
 
-module.exports = { TrueCrimeResearchService, CATEGORY_QUERIES };
+module.exports = { TrueCrimeResearchService, CATEGORY_QUERIES, isTrustedPrimarySourceUrl };
