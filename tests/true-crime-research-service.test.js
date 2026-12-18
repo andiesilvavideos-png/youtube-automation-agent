@@ -2,7 +2,23 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { TrueCrimeResearchService } = require('../services/true-crime-research-service');
+const { TrueCrimeResearchService, isTrustedPrimarySourceUrl } = require('../services/true-crime-research-service');
+
+test('classifies only trusted official HTTPS domains as primary-source candidates', () => {
+  assert.equal(isTrustedPrimarySourceUrl('https://www.gov.br/pf/pt-br'), true);
+  assert.equal(isTrustedPrimarySourceUrl('https://processo.stj.jus.br/'), true);
+  assert.equal(isTrustedPrimarySourceUrl('https://www.gov.uk/'), true);
+  assert.equal(isTrustedPrimarySourceUrl('https://gov.br.attacker.example/'), false);
+  assert.equal(isTrustedPrimarySourceUrl('http://www.gov.br/'), false);
+  assert.equal(isTrustedPrimarySourceUrl('https://example.org/'), false);
+});
+
+test('builds a bounded official-source query without altering the case title', () => {
+  const service = new TrueCrimeResearchService();
+  const query = service.buildPrimarySourceQuery({ title: 'Caso  X  com  espaços' });
+  assert.match(query, /site:gov\\.br/);
+  assert.match(query, /Caso X com espaços/);
+});
 
 test('parses RSS items as unverified True Crime discovery leads', () => {
   const service = new TrueCrimeResearchService();
