@@ -57,7 +57,42 @@ async function resolvePublicAddresses(hostname, lookup = dns.lookup) {
   return records;
 }
 
-async function requestBounded(url, lookup = dns.lookup) {
+async function robotsAllows(robotsText, pathname, agentName = 'YouTubeAutomationAgent') {
+  const groups = [];
+  let agents = [];
+  let rules = [];
+  const flush = () => {
+    if (agents.length) groups.push({ agents, rules });
+    agents = [];
+    rules = [];
+  };
+  for (const rawLine of String(robotsText || '').split(/\\r?\\n/)) {
+    const line = rawLine.replace(/#.*$/, '').trim();
+    if (!line) continue;
+    const separator = line.indexOf(':');
+    if (separator < 0) continue;
+    const directive = line.slice(0, separator).trim().toLowerCase();
+    const value = line.slice(separator + 1).trim();
+    if (directive === 'user-agent') {
+      if (rules.length) flush();
+      agents.push(value.toLowerCase());
+    } else if ((directive === 'allow' || directive === 'disallow') && agents.length && value) {
+      rules.push({ allow: directive === 'allow', path: value });
+    }
+  }
+  flush();
+
+  const exact = groups.filter(group => group.agents.some(agent => agent === agentName.toLowerCase()));
+  const selected = exact.length ? exact : groups.filter(group => group.agents.includes('*'));
+  const applicable = selected.flatMap(group => group.rules)
+    .filter(rule => pathname.startsWith(rule.path))
+    .sort((a, b) => b.path.length - a.path.length);
+  if (!applicable.length) return true;
+  const longest = applicable[0].path.length;
+  return applicable.filter(rule => rule.path.length === longest).some(rule => rule.allow);
+}
+
+function requestBounded(url, lookup = dns.lookup) {
   const records = await resolvePublicAddresses(url.hostname, lookup);
   const selected = records[0];
   return new Promise((resolve, reject) => {
@@ -100,6 +135,30 @@ class TrueCrimeSourceCollector {
     this.lookup = options.lookup || dns.lookup;
     this.request = options.request || ((url) => requestBounded(url, this.lookup));
     this.maxRedirects = Number.isInteger(options.maxRedirects) ? Math.min(5, Math.max(0, options.maxRedirects)) : MAX_REDIRECTS;
+    this.robotsCache = new Map();
+    this.robotsChecker = options.robotsChecker || (url => this.checkRobots(url));
+  }
+
+  async checkRobots(url) {
+    const hostKey = url.origin;
+    let robotsText = this.robotsCache.get(hostKey);
+    if (robotsText === undefined) {
+      const robotsUrl = new URL('/robots.txt', url.origin);
+      const response = await this.request(robotsUrl);
+      if ([404, 410].includes(response.statusCode)) {
+        robotsText = '';
+      } else if (response.statusCode >= 200 && response.statusCode < 300 &&
+          /text\\/plain/i.test(String(response.headers?.['content-type'] || ''))) {
+        robotsText = String(response.body || '').slice(0, 256 * 1024);
+      } else {
+        throw new Error('Robots policy could not be retrieved safely; source access is blocked');
+      }
+      this.robotsCache.set(hostKey, robotsText);
+    }
+    if (!robotsAllows(robotsText, url.pathname + url.search)) {
+      throw new Error('Source access is disallowed by the publisher robots.txt policy');
+    }
+    return true;
   }
 
   async fetchArticle(rawUrl) {
@@ -113,6 +172,7 @@ class TrueCrimeSourceCollector {
 
     for (let hop = 0; hop <= this.maxRedirects; hop += 1) {
       await resolvePublicAddresses(current.hostname, this.lookup);
+      await this.robotsChecker(current);
       const response = await this.request(current);
       if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
         if (hop === this.maxRedirects) throw new Error('Source exceeded the redirect limit');
@@ -171,4 +231,4 @@ class TrueCrimeSourceCollector {
   }
 }
 
-module.exports = { TrueCrimeSourceCollector, isPublicAddress, resolvePublicAddresses };
+module.exports = { TrueCrimeSourceCollector, isPublicAddress, resolvePublicAddresses, robotsAllows };
