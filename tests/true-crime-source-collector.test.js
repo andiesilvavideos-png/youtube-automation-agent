@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { TrueCrimeSourceCollector, isPublicAddress } = require('../services/true-crime-source-collector');
+const { TrueCrimeSourceCollector, isPublicAddress, resolvePublicAddresses } = require('../services/true-crime-source-collector');
 
 const publicLookup = async () => [{ address: '8.8.8.8', family: 4 }];
 const html = '<html><head><title>Relatório público do caso</title></head><body><article><p>O relatório oficial apresenta informações documentadas sobre a investigação e seus desdobramentos públicos.</p></article></body></html>';
@@ -11,9 +11,17 @@ const html = '<html><head><title>Relatório público do caso</title></head><body
 test('classifies public and non-public IPv4 and IPv6 addresses', () => {
   assert.equal(isPublicAddress('8.8.8.8'), true);
   assert.equal(isPublicAddress('2606:4700:4700::1111'), true);
+  assert.equal(isPublicAddress('2001:4860:4860::8888'), true);
   for (const address of ['127.0.0.1', '10.0.0.8', '172.20.0.1', '192.168.1.1', '169.254.1.1', '100.64.0.1', '::1', 'fe80::1', 'fc00::1', '2001:db8::1', '2001:20::1', '2002:c000:0204::1', '3fff::1']) {
     assert.equal(isPublicAddress(address), false, address);
   }
+});
+
+test('rejects bracketed IPv6 loopback literals before requesting content', async () => {
+  await assert.rejects(
+    () => resolvePublicAddresses('[::1]', publicLookup),
+    /non-public/
+  );
 });
 
 test('collects bounded article excerpts and hashes without claiming factual verification', async () => {
