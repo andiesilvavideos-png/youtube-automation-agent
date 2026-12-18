@@ -69,7 +69,7 @@ class ContentStrategyAgent {
             category: lead.category,
             region: lead.region,
             verificationStatus: lead.verificationStatus,
-            requiresPrimarySourceVerification: false
+            requiresPrimarySourceVerification: true
           }]
         }));
         this.logger.info(`Discovered ${this.trendingTopics.length} True Crime leads from public RSS feeds (not yet verified)`);
