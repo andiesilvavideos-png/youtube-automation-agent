@@ -83,6 +83,45 @@ test('investigateLead labels cross-report discovery as corroboration, never fact
   assert.equal(result.publicationEligible, false);
 });
 
+test('builds a traceable claim dossier while preserving non-verification status', () => {
+  const service = new TrueCrimeResearchService();
+  const lead = { title: 'Caso documentado', url: 'https://news.example.org/case' };
+  const investigation = {
+    collectedSources: [
+      { id: 'official-1', url: 'https://www.gov.br/record', sourceType: 'primary', publisher: 'Public Agency', independenceGroup: 'gov.br', excerpt: 'Official public record excerpt with enough context to support a scoped claim.', contentHash: 'a'.repeat(64) },
+      { id: 'news-1', url: 'https://news.example.org/report', sourceType: 'secondary', publisher: 'News Example', independenceGroup: 'news.example.org', excerpt: 'Independent reporting excerpt with enough context for comparison and attribution.', contentHash: 'b'.repeat(64) }
+    ]
+  };
+  const assessment = {
+    editorialRecommendation: 'continue_research',
+    claims: [{ claim: 'A public investigation was opened.', status: 'supported', sourceUrls: ['https://www.gov.br/record', 'https://news.example.org/report'] }],
+    missingEvidence: ['Full court file'],
+    legalStatusCaveats: ['Do not infer guilt from an investigation']
+  };
+  const result = service.buildEvidenceDossier(lead, investigation, assessment);
+  assert.equal(result.validation.eligible, true);
+  assert.equal(result.dossier.claims[0].evidenceIds.length, 2);
+  assert.equal(result.dossier.factualVerification, 'not_performed');
+  assert.equal(result.dossier.publicationEligible, false);
+});
+
+test('keeps dossiers ineligible when claim evidence lacks a primary source', () => {
+  const service = new TrueCrimeResearchService();
+  const result = service.buildEvidenceDossier(
+    { url: 'https://news.example.org/case' },
+    { collectedSources: [{
+      id: 'news-1', url: 'https://news.example.org/report', sourceType: 'secondary',
+      publisher: 'News Example', independenceGroup: 'news.example.org',
+      excerpt: 'A secondary reporting excerpt containing enough words to satisfy the dossier structure.',
+      contentHash: 'c'.repeat(64)
+    }] },
+    { claims: [{ claim: 'A claim.', status: 'supported', sourceUrls: ['https://news.example.org/report'] }] }
+  );
+  assert.equal(result.validation.eligible, false);
+  assert.ok(result.validation.errors.some(error => error.includes('primary source')));
+  assert.equal(result.dossier.publicationEligible, false);
+});
+
 test('investigateLead rejects invalid lead URLs', async () => {
   const service = new TrueCrimeResearchService();
   await assert.rejects(
