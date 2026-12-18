@@ -66,3 +66,37 @@ test('investigateLead rejects invalid lead URLs', async () => {
     /valid HTTP or HTTPS URL/
   );
 });
+
+
+test('AI evidence triage constrains citations to supplied URLs and never marks a case verified', async () => {
+  const service = new TrueCrimeResearchService();
+  const investigation = {
+    originalLead: { title: 'Caso', url: 'https://fonte.example/noticia' },
+    corroboratingReports: [{ url: 'https://outro.example/reportagem' }]
+  };
+  const aiTextService = {
+    isAvailable: () => true,
+    generateText: async () => JSON.stringify({
+      caseSummary: 'Resumo limitado às evidências.',
+      claims: [
+        { claim: 'A polícia abriu investigação.', status: 'supported', sourceUrls: ['https://fonte.example/noticia'], reason: 'A notícia afirma isso.', riskLevel: 'medium' },
+        { claim: 'Fato inventado.', status: 'supported', sourceUrls: ['https://malicioso.example/fake'], reason: 'Sem base.', riskLevel: 'low' }
+      ],
+      missingEvidence: ['Documento oficial do inquérito'],
+      legalStatusCaveats: [],
+      editorialRecommendation: 'continue_research'
+    })
+  };
+  const result = await service.assessEvidenceWithAI({ title: 'Caso' }, investigation, aiTextService);
+  assert.equal(result.claims.length, 2);
+  assert.deepEqual(result.claims[0].sourceUrls, ['https://fonte.example/noticia']);
+  assert.deepEqual(result.claims[1].sourceUrls, []);
+  assert.equal(result.factualVerification, 'not_performed');
+  assert.equal(result.publicationEligible, false);
+});
+
+test('AI evidence triage rejects unavailable AI and malformed JSON', async () => {
+  const service = new TrueCrimeResearchService();
+  await assert.rejects(service.assessEvidenceWithAI({}, {}, { isAvailable: () => false }), /available AI text service/);
+  await assert.rejects(service.assessEvidenceWithAI({}, {}, { generateText: async () => 'not json' }), /valid JSON/);
+});
