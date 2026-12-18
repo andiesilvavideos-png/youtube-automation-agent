@@ -1,5 +1,7 @@
 'use strict';
 
+const { TrueCrimeSourceCollector } = require('./true-crime-source-collector');
+
 const CATEGORY_QUERIES = [
   { category: 'unsolved_crimes', pt: '"crime sem solução" OR "caso não solucionado" OR "cold case"', en: '"unsolved murder" OR "cold case"' },
   { category: 'police_investigations', pt: '"investigação policial" OR "operação policial" OR "inquérito"', en: '"police investigation" OR "criminal investigation"' },
@@ -39,6 +41,7 @@ class TrueCrimeResearchService {
     this.logger = options.logger || console;
     this.timeoutMs = Math.max(3000, Number(options.timeoutMs || 12000));
     this.maxItemsPerFeed = Math.min(30, Math.max(5, Number(options.maxItemsPerFeed || 15)));
+    this.sourceCollector = options.sourceCollector || new TrueCrimeSourceCollector();
     this.cache = null;
     this.cacheExpiresAt = 0;
   }
@@ -213,11 +216,37 @@ class TrueCrimeResearchService {
       .filter(item => item.url !== originalUrl)
       .map(item => [item.url, item])).values()];
     const publishers = [...new Set(uniqueReports.map(item => item.publisher.trim().toLowerCase()).filter(Boolean))];
+    // Retrieve bounded article text for editorial triage. RSS publisher labels remain
+    // discovery metadata; every fetched item is conservatively classified as secondary.
+    // Host grouping is a deduplication hint, not proof of source independence.
+    const sourceCandidates = [
+      { ...lead, url: originalUrl },
+      ...uniqueReports
+    ].slice(0, 6);
+    const sourceResults = await Promise.allSettled(sourceCandidates.map(item => {
+      let hostname = '';
+      try { hostname = new URL(item.url).hostname.toLowerCase(); } catch (_error) { /* rejected by collector */ }
+      return this.sourceCollector.collect({
+        url: item.url,
+        title: item.title,
+        publisher: item.publisher || 'Publisher not identified',
+        independenceGroup: hostname || 'unknown-publisher',
+        sourceType: 'secondary'
+      });
+    }));
+    const collectedSources = sourceResults
+      .filter(result => result.status === 'fulfilled')
+      .map(result => result.value);
+    const sourceCollectionFailures = sourceResults.filter(result => result.status === 'rejected').length;
+
     const report = {
       investigatedAt: new Date().toISOString(),
       query,
       originalLead: { title: String(lead.title || ''), publisher: lead.publisher || null, url: originalUrl },
       corroboratingReports: uniqueReports,
+      collectedSources,
+      sourceCollectionFailures,
+      sourceCollectionPolicy: 'Fetched excerpts are secondary-source material unless separately classified by a trusted primary-source registry. Host grouping does not prove independence.',
       distinctPublisherCount: publishers.length + (originalPublisher ? 1 : 0),
       searchRegions: uniqueRegions,
       searchFailures: searches.filter(result => result.status === 'rejected').length,
