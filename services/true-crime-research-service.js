@@ -169,7 +169,7 @@ class TrueCrimeResearchService {
     const claims = parsed.claims.slice(0, 60).map(item => {
       const status = ['supported', 'contradicted', 'unresolved'].includes(item?.status) ? item.status : 'unresolved';
       const sourceUrls = [...new Set((Array.isArray(item?.sourceUrls) ? item.sourceUrls : [])
-        .filter(url => allowedUrls.has(url))];
+        .filter(url => allowedUrls.has(url)))];
       return {
         claim: String(item?.claim || '').trim().slice(0, 1000),
         status,
