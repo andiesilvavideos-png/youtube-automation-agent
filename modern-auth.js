@@ -91,7 +91,12 @@ class ModernAuth {
       if (!explicitRedirect && legacyGeneratedRedirect.test(value)) continue;
       try {
         const candidate = new URL(value);
-        if (candidate.protocol === 'http:' && ['localhost', '127.0.0.1', '::1'].includes(candidate.hostname)) {
+        const isLoopback = candidate.protocol === 'http:' &&
+          ['localhost', '127.0.0.1', '::1'].includes(candidate.hostname);
+        const isCodespacesHttps = candidate.protocol === 'https:' &&
+          candidate.hostname.endsWith('.app.github.dev') &&
+          Boolean(explicitRedirect);
+        if (isLoopback || isCodespacesHttps) {
           redirect = candidate;
           break;
         }
@@ -100,10 +105,15 @@ class ModernAuth {
       }
     }
     redirect ||= new URL('http://127.0.0.1/');
-    if (!redirect.port) redirect.port = String(8000 + Math.floor(Math.random() * 1000));
+    if (!redirect.port) {
+      redirect.port = redirect.hostname.endsWith('.app.github.dev')
+        ? '8004'
+        : String(8000 + Math.floor(Math.random() * 1000));
+    }
     return {
       uri: redirect.toString(),
-      hostname: redirect.hostname,
+      // Codespaces terminates HTTPS at its proxy; the app listens on the forwarded port.
+      hostname: redirect.hostname.endsWith('.app.github.dev') ? '0.0.0.0' : redirect.hostname,
       port: Number(redirect.port),
       pathname: redirect.pathname || '/'
     };
