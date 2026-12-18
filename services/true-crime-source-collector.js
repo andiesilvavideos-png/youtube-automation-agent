@@ -151,8 +151,8 @@ class TrueCrimeSourceCollector {
 
     const article = await this.fetchArticle(input.url);
     const parsed = stripHtmlToStructuredText(article.body);
-    const plain = parsed.plainText || article.body.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
-    const excerpt = (parsed.paragraphs.join(' ') || parsed.description || plain).replace(/\\s+/g, ' ').trim().slice(0, 1200);
+    const plain = parsed.plainText || article.body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const excerpt = (parsed.paragraphs.join(' ') || parsed.description || plain).replace(/\s+/g, ' ').trim().slice(0, 1200);
     if (excerpt.length < 30) throw new Error('The retrieved source did not contain enough readable article text');
 
     const contentHash = crypto.createHash('sha256').update(article.body, 'utf8').digest('hex');
