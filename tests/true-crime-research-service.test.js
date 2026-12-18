@@ -31,3 +31,38 @@ test('rejects non-http links and items without titles', () => {
   </channel></rss>`;
   assert.deepEqual(service.parseFeed(xml, 'scams_and_fraud', 'Brazil', 'https://news.google.com/rss/search?q=fraude'), []);
 });
+
+
+test('investigateLead labels cross-report discovery as corroboration, never factual verification', async () => {
+  const service = new TrueCrimeResearchService();
+  service.fetchFeed = async (url) => {
+    if (url.includes('hl=pt-BR')) return `<rss><channel><item>
+      <title>Outra reportagem sobre o caso</title>
+      <link>https://outro-veiculo.example/reportagem</link>
+      <pubDate>Wed, 17 Dec 2026 10:00:00 GMT</pubDate>
+      <source>Outro Veículo</source>
+    </item></channel></rss>`;
+    return '<rss><channel></channel></rss>';
+  };
+  const result = await service.investigateLead({
+    title: 'Caso de teste documentado',
+    url: 'https://fonte.example/noticia',
+    publisher: 'Fonte Original',
+    category: 'historical_cases',
+    region: 'Brazil'
+  });
+  assert.equal(result.status, 'discovery_corroboration_only');
+  assert.equal(result.factualVerification, 'not_performed');
+  assert.equal(result.primarySourceVerificationRequired, true);
+  assert.equal(result.publicationEligible, false);
+  assert.equal(result.corroboratingReports.length, 1);
+  assert.equal(result.distinctPublisherCount, 2);
+});
+
+test('investigateLead rejects invalid lead URLs', async () => {
+  const service = new TrueCrimeResearchService();
+  await assert.rejects(
+    service.investigateLead({ title: 'Invalid', url: 'javascript:alert(1)' }),
+    /valid HTTP or HTTPS URL/
+  );
+});
