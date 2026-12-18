@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { TrueCrimeSourceCollector, isPublicAddress, resolvePublicAddresses } = require('../services/true-crime-source-collector');
+const { TrueCrimeSourceCollector, isPublicAddress, resolvePublicAddresses, robotsAllows } = require('../services/true-crime-source-collector');
 
 const publicLookup = async () => [{ address: '8.8.8.8', family: 4 }];
 const html = '<html><head><title>Relatório público do caso</title></head><body><article><p>O relatório oficial apresenta informações documentadas sobre a investigação e seus desdobramentos públicos.</p></article></body></html>';
@@ -17,6 +17,29 @@ test('classifies public and non-public IPv4 and IPv6 addresses', () => {
   }
 });
 
+test('respects robots.txt allow and disallow rules', () => {
+  const robots = 'User-agent: *\\nDisallow: /private\\nAllow: /private/public';
+  assert.equal(robotsAllows(robots, '/public/article'), true);
+  assert.equal(robotsAllows(robots, '/private/case'), false);
+  assert.equal(robotsAllows(robots, '/private/public/summary'), true);
+});
+
+test('blocks article retrieval when robots.txt disallows the requested path', async () => {
+  let articleRequested = false;
+  const collector = new TrueCrimeSourceCollector({
+    lookup: publicLookup,
+    request: async url => {
+      if (url.pathname === '/robots.txt') {
+        return { statusCode: 200, headers: { 'content-type': 'text/plain' }, body: 'User-agent: *\\nDisallow: /restricted' };
+      }
+      articleRequested = true;
+      return { statusCode: 200, headers: { 'content-type': 'text/html' }, body: html };
+    }
+  });
+  await assert.rejects(() => collector.fetchArticle('https://news.example.org/restricted/case'), /robots.txt policy/);
+  assert.equal(articleRequested, false);
+});
+
 test('rejects bracketed IPv6 loopback literals before requesting content', async () => {
   await assert.rejects(
     () => resolvePublicAddresses('[::1]', publicLookup),
@@ -27,6 +50,7 @@ test('rejects bracketed IPv6 loopback literals before requesting content', async
 test('collects bounded article excerpts and hashes without claiming factual verification', async () => {
   const collector = new TrueCrimeSourceCollector({
     lookup: publicLookup,
+    robotsChecker: async () => true,
     request: async url => ({
       statusCode: 200,
       headers: { 'content-type': 'text/html; charset=utf-8' },
@@ -58,6 +82,7 @@ test('validates every redirect destination and rejects insecure or private targe
       if (host === 'private.example.org') return [{ address: '127.0.0.1', family: 4 }];
       return publicLookup();
     },
+    robotsChecker: async () => true,
     request: async url => {
       visited.push(url.hostname);
       if (url.hostname === 'news.example.org') {
