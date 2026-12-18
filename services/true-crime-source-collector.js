@@ -38,7 +38,7 @@ function isPublicAddress(address) {
     if (!/^2[0-9a-f]{3}:/.test(value)) return false;
     const segments = value.split(':');
     const secondSegment = Number.parseInt(segments[1] || '0', 16);
-    if (segments[0] === '2001' && secondSegment <= 0x01ff) return false; // IANA special-purpose 2001::/23
+    if (segments[0] === '2001' && (secondSegment <= 0x01ff || secondSegment === 0x0db8)) return false; // IANA special-purpose and documentation ranges
     if (segments[0] === '2002' || segments[0] === '3fff') return false; // 6to4 and documentation space
     return true;
   }
