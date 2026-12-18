@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const chalk = require('chalk');
 const http = require('http');
+const crypto = require('crypto');
 const { URL } = require('url');
 
 class ModernAuth {
@@ -28,6 +29,9 @@ class ModernAuth {
         redirectUri
       );
 
+      const oauthState = crypto.randomBytes(32).toString('hex');
+      this.oauthState = oauthState;
+
       const scopes = [
         'https://www.googleapis.com/auth/youtube.upload',
         'https://www.googleapis.com/auth/youtube',
@@ -52,7 +56,8 @@ class ModernAuth {
       const authUrl = oauth2Client.generateAuthUrl({
         access_type: 'offline',
         scope: scopes,
-        prompt: 'consent'
+        prompt: 'consent',
+        state: oauthState
       });
 
       console.log(chalk.cyan('🔗 Please visit this URL to authorize:'));
@@ -126,6 +131,14 @@ class ModernAuth {
       if (url.pathname === redirect.pathname) {
         const code = url.searchParams.get('code');
         const error = url.searchParams.get('error');
+        const returnedState = url.searchParams.get('state');
+
+        if (!returnedState || returnedState !== this.oauthState) {
+          res.writeHead(400, { 'Content-Type': 'text/plain' });
+          res.end('Invalid OAuth state. You can close this window and retry.');
+          this.rejectAuth(new Error('OAuth state validation failed'));
+          return;
+        }
         
         if (error) {
           res.writeHead(400, { 'Content-Type': 'text/html' });
