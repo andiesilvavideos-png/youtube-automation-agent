@@ -115,10 +115,16 @@ class ModernAuth {
         ? '8004'
         : String(8000 + Math.floor(Math.random() * 1000));
     }
+    const isCodespaces = redirect.hostname.endsWith('.app.github.dev');
+    // Codespaces exposes the forwarded port on the hostname, not as :8004 in the public URL.
+    // Keep the OAuth redirect URI public (no port) while binding the local server to port 8004.
+    const publicRedirectUri = isCodespaces
+      ? `${redirect.protocol}//${redirect.hostname}${redirect.pathname || '/'}`
+      : redirect.toString();
+
     return {
-      uri: redirect.toString(),
-      // Codespaces terminates HTTPS at its proxy; the app listens on the forwarded port.
-      hostname: redirect.hostname.endsWith('.app.github.dev') ? '0.0.0.0' : redirect.hostname,
+      uri: publicRedirectUri,
+      hostname: isCodespaces ? '0.0.0.0' : redirect.hostname,
       port: Number(redirect.port),
       pathname: redirect.pathname || '/'
     };
