@@ -43,5 +43,8 @@ jobs:
       - name: True Crime evidence dossier gate regression tests
         run: npm run test:true-crime-evidence-gate
 
+      - name: Generation research source validation tests
+        run: npm run test:research-source-validation
+
       - name: Test
         run: npm test
