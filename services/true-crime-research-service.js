@@ -132,6 +132,68 @@ class TrueCrimeResearchService {
     return '"' + title.slice(0, 180) + '"';
   }
 
+
+  buildEvidenceAssessmentPrompt(lead, investigation) {
+    return [
+      'Você é um assistente de apuração documental True Crime. Analise apenas os dados fornecidos.',
+      'Não trate repetição de manchetes como confirmação independente. Não invente fatos, identidades, datas, vínculos ou conclusões.',
+      'Separe alegações explícitas de inferências. Para cada alegação, cite somente URLs presentes no pacote de evidências.',
+      'Classifique cada alegação como supported, contradicted ou unresolved, explicando brevemente a base textual.',
+      'Uma notícia secundária não equivale a fonte primária. Não declare que uma alegação está factualmente verificada.',
+      'A saída deve ser somente JSON válido com o formato: {"caseSummary":"...","claims":[{"claim":"...","status":"supported|contradicted|unresolved","sourceUrls":["https://..."],"reason":"...","riskLevel":"low|medium|high"}],"missingEvidence":["..."],"legalStatusCaveats":["..."],"editorialRecommendation":"continue_research|discard|insufficient_evidence"}.',
+      'Pauta: ' + JSON.stringify({ title: lead.title, category: lead.category, region: lead.region }),
+      'Evidências: ' + JSON.stringify(investigation)
+    ].join('\\n');
+  }
+
+  async assessEvidenceWithAI(lead, investigation, aiTextService) {
+    if (!aiTextService || typeof aiTextService.generateText !== 'function' ||
+        (typeof aiTextService.isAvailable === 'function' && !aiTextService.isAvailable())) {
+      throw new Error('An available AI text service is required for evidence assessment');
+    }
+    const response = await aiTextService.generateText(this.buildEvidenceAssessmentPrompt(lead, investigation), {
+      maxTokens: 3000,
+      temperature: 0.1
+    });
+    const raw = String(response || '').trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\x60\x60\x60$/i, '').trim();
+    let parsed;
+    try { parsed = JSON.parse(raw); }
+    catch (_error) { throw new Error('AI evidence assessment did not return valid JSON'); }
+    if (!Array.isArray(parsed.claims) || !Array.isArray(parsed.missingEvidence)) {
+      throw new Error('AI evidence assessment is missing required claims or missingEvidence arrays');
+    }
+    const allowedUrls = new Set([
+      investigation?.originalLead?.url,
+      ...(investigation?.corroboratingReports || []).map(item => item.url)
+    ].filter(Boolean));
+    const claims = parsed.claims.slice(0, 60).map(item => {
+      const status = ['supported', 'contradicted', 'unresolved'].includes(item?.status) ? item.status : 'unresolved';
+      const sourceUrls = [...new Set((Array.isArray(item?.sourceUrls) ? item.sourceUrls : [])
+        .filter(url => allowedUrls.has(url))];
+      return {
+        claim: String(item?.claim || '').trim().slice(0, 1000),
+        status,
+        sourceUrls,
+        reason: String(item?.reason || '').trim().slice(0, 1200),
+        riskLevel: ['low', 'medium', 'high'].includes(item?.riskLevel) ? item.riskLevel : 'high'
+      };
+    }).filter(item => item.claim);
+    return {
+      assessedAt: new Date().toISOString(),
+      assessmentType: 'ai_assisted_evidence_triage',
+      caseSummary: String(parsed.caseSummary || '').slice(0, 3000),
+      claims,
+      missingEvidence: parsed.missingEvidence.slice(0, 40).map(item => String(item).slice(0, 500)),
+      legalStatusCaveats: Array.isArray(parsed.legalStatusCaveats) ? parsed.legalStatusCaveats.slice(0, 30).map(item => String(item).slice(0, 500)) : [],
+      editorialRecommendation: ['continue_research', 'discard', 'insufficient_evidence'].includes(parsed.editorialRecommendation)
+        ? parsed.editorialRecommendation : 'insufficient_evidence',
+      factualVerification: 'not_performed',
+      publicationEligible: false,
+      note: 'AI triage is not factual verification. Primary-source checks and independent claim-level evidence are still required.'
+    };
+  }
+
+
   async investigateLead(lead, options = {}) {
     if (!lead || typeof lead !== 'object' || !normalizeUrl(lead.url)) {
       throw new Error('A lead with a valid HTTP or HTTPS URL is required');
