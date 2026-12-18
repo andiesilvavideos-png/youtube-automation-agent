@@ -46,7 +46,7 @@ function isPublicAddress(address) {
 }
 
 async function resolvePublicAddresses(hostname, lookup = dns.lookup) {
-  const normalizedHost = String(hostname || '').replace(/^\\[|\\]$/g, '');
+  const normalizedHost = String(hostname || '').replace(/^\[|\]$/g, '');
   const family = net.isIP(normalizedHost);
   const records = family
     ? [{ address: normalizedHost, family }]
