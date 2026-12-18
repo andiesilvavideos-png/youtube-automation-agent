@@ -148,7 +148,7 @@ class TrueCrimeSourceCollector {
       if ([404, 410].includes(response.statusCode)) {
         robotsText = '';
       } else if (response.statusCode >= 200 && response.statusCode < 300 &&
-          /text\\/plain/i.test(String(response.headers?.['content-type'] || ''))) {
+          /text\/plain/i.test(String(response.headers?.['content-type'] || ''))) {
         robotsText = String(response.body || '').slice(0, 256 * 1024);
       } else {
         throw new Error('Robots policy could not be retrieved safely; source access is blocked');
