@@ -77,7 +77,7 @@ test('validates every redirect destination and rejects insecure or private targe
 
 
 test('normalizes whitespace in plain-text excerpts', async () => {
-  const body = 'A public record describes the investigation.\\n\\nIt also documents the official procedural status and the next public steps.';
+  const body = 'A public record describes the investigation.\n\nIt also documents the official procedural status and the next public steps.';
   const collector = new TrueCrimeSourceCollector({
     lookup: publicLookup,
     request: async () => ({
@@ -92,7 +92,7 @@ test('normalizes whitespace in plain-text excerpts', async () => {
     independenceGroup: 'records.example.org',
     sourceType: 'primary'
   });
-  assert.doesNotMatch(source.excerpt, /\\s{2,}/);
+  assert.doesNotMatch(source.excerpt, /\s{2,}/);
 });
 
 test('rejects non-HTTPS URLs, nonstandard ports, and non-text responses', async () => {
