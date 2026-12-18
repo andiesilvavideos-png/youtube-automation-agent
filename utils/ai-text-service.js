@@ -125,18 +125,21 @@ class AITextService {
       );
     }
 
+    // Gemini API keys can use Google's free tier for text generation.
+    // Keep Gemini available without enabling paid providers; image generation
+    // and any usage beyond Google's free quota remain separately constrained.
+    if (credentials.gemini?.apiKey) {
+      return this._initGemini(
+        credentials.gemini.apiKey,
+        credentials.gemini.model || (allowEnv ? (process.env.GEMINI_MODEL || process.env.AI_MODEL) : null)
+      );
+    }
+
     if (this.allowPaidProviders && credentials.openai?.apiKey) {
       return this._initOpenAICompatible(
         PROVIDERS.openai,
         credentials.openai.apiKey,
         credentials.openai.model || (allowEnv ? (process.env.OPENAI_MODEL || process.env.AI_MODEL) : null)
-      );
-    }
-
-    if (this.allowPaidProviders && credentials.gemini?.apiKey) {
-      return this._initGemini(
-        credentials.gemini.apiKey,
-        credentials.gemini.model || (allowEnv ? (process.env.GEMINI_MODEL || process.env.AI_MODEL) : null)
       );
     }
 
@@ -157,7 +160,8 @@ class AITextService {
         }
       }
 
-      if (this.allowPaidProviders && process.env.GEMINI_API_KEY) {
+      // GEMINI_API_KEY is allowed independently of paid OpenAI-compatible providers.
+      if (process.env.GEMINI_API_KEY) {
         return this._initGemini(process.env.GEMINI_API_KEY, process.env.GEMINI_MODEL || process.env.AI_MODEL);
       }
     }
