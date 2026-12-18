@@ -1,0 +1,175 @@
+'use strict';
+
+const dns = require('node:dns').promises;
+const https = require('node:https');
+const net = require('node:net');
+const crypto = require('node:crypto');
+const { stripHtmlToStructuredText } = require('../utils/source-ingest-service');
+
+const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
+const TIMEOUT_MS = 12000;
+
+function ipv4ToNumber(address) {
+  return address.split('.').reduce((value, part) => ((value << 8) | Number(part)) >>> 0, 0);
+}
+
+function inV4Range(address, base, bits) {
+  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+  return (ipv4ToNumber(address) & mask) === (ipv4ToNumber(base) & mask);
+}
+
+function isPublicAddress(address) {
+  const family = net.isIP(address);
+  if (family === 4) {
+    const blocked = [
+      ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10],
+      ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+      ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16],
+      ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24],
+      ['224.0.0.0', 4], ['240.0.0.0', 4]
+    ];
+    return !blocked.some(([base, bits]) => inV4Range(address, base, bits));
+  }
+  if (family === 6) {
+    const value = address.toLowerCase();
+    // Accept only globally routed unicast space; reject mapped, local, multicast,
+    // transition, and documentation ranges rather than trying to enumerate them.
+    if (!/^2[0-9a-f]{3}:/.test(value)) return false;
+    if (/^2001:db8:/i.test(value) || /^2001:0:/i.test(value)) return false;
+    return true;
+  }
+  return false;
+}
+
+async function resolvePublicAddresses(hostname, lookup = dns.lookup) {
+  const records = net.isIP(hostname)
+    ? [{ address: hostname, family: net.isIP(hostname) }]
+    : await lookup(hostname, { all: true, verbatim: true });
+  if (!Array.isArray(records) || records.length === 0 || records.some(record => !isPublicAddress(record.address))) {
+    throw new Error('Source hostname resolves to a non-public or unsupported IP address');
+  }
+  return records;
+}
+
+function requestBounded(url, lookup = dns.lookup) {
+  return new Promise(async (resolve, reject) => {
+    let records;
+    try {
+      records = await resolvePublicAddresses(url.hostname, lookup);
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    const selected = records[0];
+    const request = https.request(url, {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'YouTubeAutomationAgent/1.0 (public-source research)',
+        Accept: 'text/html, application/xhtml+xml, text/plain;q=0.9'
+      },
+      lookup: (_hostname, options, callback) => {
+        if (options?.all) callback(null, records);
+        else callback(null, selected.address, selected.family);
+      },
+      timeout: TIMEOUT_MS
+    }, response => {
+      const chunks = [];
+      let bytes = 0;
+      response.on('data', chunk => {
+        bytes += chunk.length;
+        if (bytes > MAX_BYTES) {
+          request.destroy(new Error('Source response exceeds the 2 MiB research limit'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () => resolve({
+        statusCode: response.statusCode || 0,
+        headers: response.headers,
+        body: Buffer.concat(chunks).toString('utf8')
+      }));
+    });
+    request.on('timeout', () => request.destroy(new Error('Source request timed out')));
+    request.on('error', reject);
+    request.end();
+  });
+}
+
+class TrueCrimeSourceCollector {
+  constructor(options = {}) {
+    this.lookup = options.lookup || dns.lookup;
+    this.request = options.request || ((url) => requestBounded(url, this.lookup));
+    this.maxRedirects = Number.isInteger(options.maxRedirects) ? Math.min(5, Math.max(0, options.maxRedirects)) : MAX_REDIRECTS;
+  }
+
+  async fetchArticle(rawUrl) {
+    let current;
+    try { current = new URL(String(rawUrl || '').trim()); } catch (_error) {
+      throw new Error('A valid HTTPS article URL is required');
+    }
+    if (current.protocol !== 'https:' || current.username || current.password || (current.port && current.port !== '443')) {
+      throw new Error('Only credential-free HTTPS sources on the standard port are allowed');
+    }
+
+    for (let hop = 0; hop <= this.maxRedirects; hop += 1) {
+      await resolvePublicAddresses(current.hostname, this.lookup);
+      const response = await this.request(current);
+      if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
+        if (hop === this.maxRedirects) throw new Error('Source exceeded the redirect limit');
+        const location = response.headers?.location;
+        if (!location) throw new Error('Source redirect did not include a location');
+        const next = new URL(location, current);
+        if (next.protocol !== 'https:' || next.username || next.password || (next.port && next.port !== '443')) {
+          throw new Error('Source redirect target is not an allowed HTTPS URL');
+        }
+        current = next;
+        continue;
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw new Error(`Source request failed with HTTP ${response.statusCode}`);
+      }
+      const contentType = String(response.headers?.['content-type'] || '').toLowerCase();
+      if (!/(text\/html|application\/xhtml\+xml|text\/plain)/.test(contentType)) {
+        throw new Error('Source response must be HTML or plain text');
+      }
+      if (Buffer.byteLength(response.body || '', 'utf8') > MAX_BYTES) {
+        throw new Error('Source response exceeds the 2 MiB research limit');
+      }
+      return { url: current.toString(), contentType, body: String(response.body || '') };
+    }
+    throw new Error('Source could not be retrieved safely');
+  }
+
+  async collect(input = {}) {
+    const publisher = String(input.publisher || '').trim().slice(0, 160);
+    const independenceGroup = String(input.independenceGroup || '').trim().slice(0, 160);
+    const sourceType = String(input.sourceType || '').trim();
+    if (!publisher || !independenceGroup || !['primary', 'secondary'].includes(sourceType)) {
+      throw new Error('Publisher, independenceGroup, and explicit primary/secondary classification are required');
+    }
+
+    const article = await this.fetchArticle(input.url);
+    const parsed = stripHtmlToStructuredText(article.body);
+    const plain = parsed.plainText || article.body.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
+    const excerpt = (parsed.paragraphs.join(' ') || parsed.description || plain).replace(/\\s+/g, ' ').trim().slice(0, 1200);
+    if (excerpt.length < 30) throw new Error('The retrieved source did not contain enough readable article text');
+
+    const contentHash = crypto.createHash('sha256').update(article.body, 'utf8').digest('hex');
+    return {
+      id: crypto.createHash('sha256').update(article.url).digest('hex').slice(0, 24),
+      url: article.url,
+      title: (parsed.title || input.title || article.url).slice(0, 250),
+      publisher,
+      sourceType,
+      independenceGroup,
+      excerpt,
+      contentHash,
+      retrievedAt: new Date().toISOString(),
+      contentType: article.contentType,
+      factualVerification: 'not_performed'
+    };
+  }
+}
+
+module.exports = { TrueCrimeSourceCollector, isPublicAddress, resolvePublicAddresses };
