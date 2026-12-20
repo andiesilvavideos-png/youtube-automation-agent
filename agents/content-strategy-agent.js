@@ -69,7 +69,7 @@ class ContentStrategyAgent {
             category: lead.category,
             region: lead.region,
             verificationStatus: lead.verificationStatus,
-            requiresPrimarySourceVerification: false
+            requiresPrimarySourceVerification: true
           }]
         }));
         this.logger.info(`Discovered ${this.trendingTopics.length} True Crime leads from public RSS feeds (not yet verified)`);
@@ -267,6 +267,9 @@ class ContentStrategyAgent {
 
   async generateContentStrategy(requestedTopic = null) {
     try {
+      if (this.channelProfile?.editorial?.niche === 'true_crime') {
+        throw new Error('True Crime generation is blocked until an automatically researched, claim-level evidence dossier passes the editorial gate. RSS discovery leads are not production evidence.');
+      }
       let topic, angle, targetAudience, contentType;
 
       const aiStrategy = await this.generateContentStrategyWithAI(requestedTopic);
@@ -375,6 +378,12 @@ class ContentStrategyAgent {
       }))
     };
 
+    if (this.channelProfile?.editorial?.niche === 'true_crime') {
+      research.planningStatus = 'blocked_unverified_discovery_leads';
+      research.planBlockedReason = 'True Crime discovery leads cannot become production plans until a claim-level evidence dossier passes the editorial gate.';
+      return { research, plan: [] };
+    }
+
     let plan = await this.generateAutonomousPlanWithAI(channelStrategy, research, targetCount);
     plan = this.normalizeAutonomousPlan(plan, channelStrategy, targetCount, research);
     if (plan.length < targetCount) {
@@ -422,22 +431,7 @@ Do not invent trend data, statistics, sources, URLs, or factual claims. Use only
   }
 
   buildFallbackAutonomousPlan(channelStrategy, research, targetCount) {
-    if (this.channelProfile?.editorial?.niche === 'true_crime') {
-      return research.signals
-        .filter(signal => (signal.evidence || []).some(source => source.url))
-        .slice(0, targetCount)
-        .map(signal => ({
-          topic: signal.topic,
-          pillar: (channelStrategy.contentPillars || []).find(pillar =>
-            String(pillar).toLowerCase().includes(String(signal.evidence?.[0]?.category || '').replace(/_/g, ' '))
-          ) || (channelStrategy.contentPillars || [])[0] || '',
-          angle: 'Apuração documental e cronológica do caso, condicionada à confirmação em fontes primárias.',
-          rationale: 'Pauta descoberta em feed público de notícias. É apenas uma pista editorial; confirmar fatos, datas, identidades e situação jurídica em fontes primárias antes de roteirizar.',
-          format: 'story',
-          length: channelStrategy.default_length,
-          sourceUrls: (signal.evidence || []).map(source => source.url)
-        }));
-    }
+    if (this.channelProfile?.editorial?.niche === 'true_crime') return [];
     const recent = new Set(research.recentTopics.map(topic => String(topic).toLowerCase()));
     const readableSignals = research.signals
       .map(signal => signal.topic)
@@ -579,6 +573,9 @@ Avoid fabricated claims and unsupported numbers.`;
     return allowed.has(titleCased) ? titleCased : this.selectContentType(topic);
   }
   selectOptimalTopic() {
+    if (this.channelProfile?.editorial?.niche === 'true_crime') {
+      throw new Error('True Crime topic selection requires a validated evidence dossier; discovery leads cannot be selected for production.');
+    }
     // Use scoring algorithm to select best topic
     const recentTopics = this.getRecentTopics();
 
