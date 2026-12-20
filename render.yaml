@@ -11,6 +11,8 @@ services:
         value: 3456
       - key: API_KEY
         generateValue: true
+      - key: REVIEW_API_KEY
+        generateValue: true
       - key: VIDEO_PROVIDER
         value: slideshow
       - key: VIDEO_MOTION_EFFECT

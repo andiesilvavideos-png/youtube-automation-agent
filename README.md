@@ -54,6 +54,14 @@ Rendering uses Chromium and FFmpeg. The optional `ffmpeg-static` dependency norm
 
 > Configured cloud providers can charge for text, narration and images even with local slideshow rendering. Use **Pause automation** in the sidebar if you only want to create videos manually.
 
+## Secure approval-only portal
+
+The optional `/review` page is a minimal, mobile-friendly approval screen. It exposes only the review queue, a protected MP4 preview, and approve/reject actions. It uses a separate `REVIEW_API_KEY`; it does not expose the general dashboard or YouTube credentials.
+
+Set `REVIEW_API_KEY` as a long random secret in the host's environment settings before exposing the service. Do not reuse `API_KEY`. Every queue, detail, media, approval, and rejection endpoint checks the separate review key. The publishing agent also blocks uploads unless the production record itself has `review_status: approved`; scheduled jobs cannot bypass this check.
+
+The Render blueprint generates a separate review key automatically. The generated secret must be retrieved from the hosting provider's secret manager and entered only in the private review page. A GitHub commit does not deploy or start the service.
+
 ## Features
 
 | [AI operator](docs/features.md#autonomous-channel-operator) | [Review studio](docs/features.md#finding-and-reviewing-a-video) |

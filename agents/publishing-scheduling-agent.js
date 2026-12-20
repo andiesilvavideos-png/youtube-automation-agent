@@ -157,6 +157,12 @@ class PublishingSchedulingAgent {
         throw new Error(`Content not found in queue: ${contentId}`);
       }
       if (scheduleEntry.status === 'published') return scheduleEntry;
+      if (!productionBundle || productionBundle.review_status !== 'approved') {
+        const error = new Error('Publishing is blocked until this production has an explicit recorded approval.');
+        error.status = 409;
+        error.code = 'REVIEW_APPROVAL_REQUIRED';
+        throw error;
+      }
       if (!await this.isNarrationReady(scheduleEntry.metadata?.audio || productionBundle?.assets?.audio)) {
         const error = new Error('Publishing is blocked because narration is missing or the intentional-silence override is incomplete');
         error.status = 409;
@@ -460,7 +466,7 @@ class PublishingSchedulingAgent {
         await this.publishContent(entry.productionId);
         this.logger.info(`Auto-published: ${entry.title}`);
       } catch (error) {
-        if (error.code === 'READINESS_BLOCKED') {
+        if (['READINESS_BLOCKED', 'REVIEW_APPROVAL_REQUIRED'].includes(error.code)) {
           this.logger.warn(error.message);
           continue;
         }

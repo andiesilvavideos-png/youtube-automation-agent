@@ -489,6 +489,15 @@ class YouTubeAutomationAgent {
     };
   }
 
+  requireReviewKey() {
+    return (req, res, next) => {
+      const configuredKey = process.env.REVIEW_API_KEY;
+      if (!configuredKey) return res.status(503).json({ success: false, error: 'The review portal is disabled until REVIEW_API_KEY is configured.' });
+      if (!safeEqualSecret(req.get('x-review-key'), configuredKey)) return res.status(401).json({ success: false, error: 'Unauthorized' });
+      return next();
+    };
+  }
+
   validateGenerateRequestBody(body = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return { valid: false, status: 400, error: 'Request body must be a JSON object' };
@@ -847,6 +856,68 @@ class YouTubeAutomationAgent {
 
   setupOperatorAPI() {
     const protect = this.requireAPIKey();
+
+    const protectReview = this.requireReviewKey();
+    this.app.get('/review', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.sendFile(path.join(__dirname, 'dashboard', 'review.html'));
+    });
+    this.app.get('/api/review/queue', protectReview, async (_req, res) => {
+      try {
+        const rows = await this.db.getPipelineOverview(100);
+        const items = rows.filter(item => item.hasVideo && !['approved', 'rejected'].includes(item.review_status) && item.schedule_status !== 'published')
+          .map(item => ({ id:item.id, title:item.title, topic:item.topic, status:item.status, reviewStatus:item.review_status || 'needs_review', publishTime:item.publish_time || item.scheduled_publish_time || null, duration:item.assets?.finalVideo?.duration || null, hasThumbnail:Boolean(item.hasThumbnail), qualityChecks:item.qualityChecks || [] }));
+        return res.json({ success:true, items });
+      } catch(error) { return res.status(500).json({ success:false, error:error.message }); }
+    });
+    this.app.get('/api/review/:productionId', protectReview, async (req, res) => {
+      try {
+        const bundle=await this.db.getProductionBundle(req.params.productionId);
+        if(!bundle) return res.status(404).json({success:false,error:'Content not found'});
+        return res.json({success:true,item:{
+          id:bundle.id,
+          title:bundle.editorData?.title || bundle.seo?.title || bundle.script?.title || bundle.strategy?.topic || bundle.id,
+          description:bundle.editorData?.description || bundle.seo?.description || '',
+          script:bundle.script?.content || bundle.script?.text || bundle.script?.body || bundle.script?.narration || '',
+          provenance:bundle.provenance || null,
+          qualityChecks:bundle.qualityChecks || [],
+          reviewStatus:bundle.review_status || 'needs_review',
+          publishTime:bundle.editorData?.publishTime || bundle.scheduled_publish_time || null
+        }});
+      } catch(error) { return res.status(error.status || 400).json({success:false,error:error.message}); }
+    });
+    this.app.get('/api/review/:productionId/asset/:kind', protectReview, async (req, res) => {
+      try {
+        const bundle=await this.db.getProductionBundle(req.params.productionId);
+        if(!bundle) return res.status(404).json({success:false,error:'Content not found'});
+        const filePath=req.params.kind==='video' ? bundle.assets?.finalVideo?.path : req.params.kind==='thumbnail' ? bundle.assets?.thumbnail?.path : null;
+        if(!filePath) return res.status(404).json({success:false,error:'Asset not found'});
+        const resolved=path.resolve(filePath);
+        const roots=[path.resolve(this.dataRoot || path.join(__dirname,'data')),path.resolve(__dirname,'uploads','thumbnails')];
+        if(!roots.some(root=>resolved.startsWith(`${root}${path.sep}`))) return res.status(403).json({success:false,error:'Asset path is not allowed'});
+        await fs.access(resolved);
+        res.setHeader('Cache-Control','private, no-store');
+        return res.sendFile(resolved);
+      } catch(_error) { return res.status(404).json({success:false,error:'Asset not found'}); }
+    });
+    this.app.post('/api/review/:productionId/approve', protectReview, async (req, res) => {
+      try {
+        if(req.body?.confirmed!==true || req.body?.factChecked!==true || req.body?.rightsConfirmed!==true) return res.status(400).json({success:false,error:'Confirm factual review and media rights before approval.'});
+        const result=await this.approveContent(req.params.productionId,{factChecked:true,rightsConfirmed:true,reviewNotes:'Approved via secure review portal'});
+        return res.json({success:true,result});
+      } catch(error) { return res.status(error.status || 400).json({success:false,error:error.message,quality:error.quality}); }
+    });
+    this.app.post('/api/review/:productionId/reject', protectReview, async (req, res) => {
+      try {
+        if(req.body?.confirmed!==true) return res.status(400).json({success:false,error:'Explicit rejection confirmation is required.'});
+        const bundle=await this.db.getProductionBundle(req.params.productionId);
+        if(!bundle) return res.status(404).json({success:false,error:'Content not found'});
+        if(bundle.review_status==='approved' || bundle.schedule?.status==='published') return res.status(409).json({success:false,error:'Approved or published content cannot be rejected from this portal.'});
+        await this.db.saveContentReview(bundle.id,{status:'rejected',editorData:bundle.editorData,qualityChecks:bundle.qualityChecks,reviewNotes:String(req.body?.notes || 'Rejected via secure review portal').slice(0,2000),reviewedAt:new Date().toISOString()});
+        await this.db.updateProductionStatus(bundle.id,'rejected');
+        return res.json({success:true});
+      } catch(error) { return res.status(error.status || 400).json({success:false,error:error.message}); }
+    });
 
     this.app.get('/api/events', (req, res) => {
       const wsId = req.query.workspace ? String(req.query.workspace) : (this.currentWorkspaceId?.() || 'default');
