@@ -31,6 +31,9 @@ jobs:
       - name: Safety policy regression tests
         run: npm run test:safety-policy
 
+      - name: Approval portal publishing gate tests
+        run: npm run test:review-approval
+
       - name: True Crime research regression tests
         run: npm run test:true-crime-research
 
