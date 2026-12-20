@@ -49,7 +49,7 @@ function srtTime(seconds) {
   const m = String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0');
   const s = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
   const milli = String(ms % 1000).padStart(3, '0');
-  return \`\${h}:\${m}:\${s},\${milli}\`;
+  return `${h}:${m}:${s},${milli}`;
 }
 
 function splitCaption(text, maxWords = 12) {
@@ -68,7 +68,7 @@ async function makeCaptions(duration) {
   const entries = chunks.map((text, i) => {
     const start = cursor;
     cursor += duration * weights[i] / total;
-    return \`\${i + 1}\\n\${srtTime(start)} --> \${srtTime(Math.min(duration, cursor + 0.15))}\\n\${text.trim()}\\n\`;
+    return `${i + 1}\\n${srtTime(start)} --> ${srtTime(Math.min(duration, cursor + 0.15))}\\n${text.trim()}\\n`;
   });
   await fsp.writeFile(SRT, entries.join('\n'), 'utf8');
 }
@@ -101,7 +101,7 @@ async function main() {
   if (!Number.isFinite(duration) || duration < 20) throw new Error('Narration duration validation failed.');
 
   const sharp = require('sharp');
-  const bgSvg = Buffer.from(\`<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
+  const bgSvg = Buffer.from(`<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#090d16"/><stop offset="1" stop-color="#18243a"/></linearGradient></defs>
     <rect width="1920" height="1080" fill="url(#g)"/>
     <circle cx="1550" cy="220" r="520" fill="#28466b" opacity=".18"/>
@@ -112,10 +112,10 @@ async function main() {
     <text x="170" y="490" fill="#ffffff" font-family="Arial" font-size="52">Missing-person report</text>
     <text x="170" y="575" fill="#b9c5d6" font-family="Arial" font-size="34">Published December 20, 2026</text>
     <text x="170" y="890" fill="#d6a84f" font-family="Arial" font-size="28" letter-spacing="4">SOURCED REPORTING • NO SPECULATION</text>
-  </svg>\`);
+  </svg>`);
   await sharp(bgSvg).jpeg({ quality: 90 }).toFile(BG);
 
-  const thumbSvg = Buffer.from(\`<svg width="1280" height="720" xmlns="http://www.w3.org/2000/svg">
+  const thumbSvg = Buffer.from(`<svg width="1280" height="720" xmlns="http://www.w3.org/2000/svg">
     <rect width="1280" height="720" fill="#0b1020"/>
     <rect x="0" y="0" width="24" height="720" fill="#d6a84f"/>
     <text x="90" y="190" fill="#d6a84f" font-family="Arial" font-size="32" letter-spacing="6">RIVERHEAD • NEW YORK</text>
@@ -123,7 +123,7 @@ async function main() {
     <text x="90" y="420" fill="white" font-family="Arial" font-size="72" font-weight="bold">PUBLIC'S HELP</text>
     <text x="90" y="535" fill="#b9c5d6" font-family="Arial" font-size="34">A dated news report • Dec 20, 2026</text>
     <text x="90" y="650" fill="#d6a84f" font-family="Arial" font-size="22" letter-spacing="4">CHECK OFFICIAL UPDATES</text>
-  </svg>\`);
+  </svg>`);
   await sharp(thumbSvg).jpeg({ quality: 92 }).toFile(THUMB);
   await makeCaptions(duration);
 
@@ -131,7 +131,7 @@ async function main() {
   const subtitlePath = SRT.replace(/\\/g, '/').replace(/:/g, '\\\\:').replace(/'/g, "\\\\'");
   await execFileAsync(ffmpeg, [
     '-y', '-loop', '1', '-framerate', '30', '-i', BG, '-i', AUDIO,
-    '-vf', \`scale=1920:1080,subtitles='\${subtitlePath}':force_style='FontName=Arial,FontSize=26,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=70'\`,
+    '-vf', `scale=1920:1080,subtitles='${subtitlePath}':force_style='FontName=Arial,FontSize=26,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=70'`,
     '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage',
     '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k',
     '-shortest', '-movflags', '+faststart', OUT
@@ -154,7 +154,7 @@ async function main() {
   const channelResponse = await youtube.channels.list({ part: 'snippet', mine: true });
   const channel = channelResponse.data.items?.[0];
   if (!channel) throw new Error('No YouTube channel is available for the authenticated account.');
-  console.log(\`Authenticated YouTube channel: \${channel.snippet?.title || 'channel'}\`);
+  console.log(`Authenticated YouTube channel: ${channel.snippet?.title || 'channel'}`);
 
   console.log('Uploading video as PUBLIC...');
   const upload = await youtube.videos.insert({
@@ -175,7 +175,7 @@ async function main() {
     },
     media: { body: fs.createReadStream(OUT) }
   }, { onUploadProgress: evt => {
-    if (evt.total) process.stdout.write(\`\\rUpload: \${Math.round(evt.bytesRead / evt.total * 100)}%\`);
+    if (evt.total) process.stdout.write(`\\rUpload: ${Math.round(evt.bytesRead / evt.total * 100)}%`);
   }});
 
   const videoId = upload.data.id;
@@ -185,7 +185,7 @@ async function main() {
   if (!published) throw new Error('Upload returned an ID but verification did not find the video.');
   console.log('\\nUpload accepted. Video ID:', videoId);
   console.log('Privacy status:', published.status?.privacyStatus);
-  console.log('Watch URL:', \`https://www.youtube.com/watch?v=\${videoId}\`);
+  console.log('Watch URL:', `https://www.youtube.com/watch?v=${videoId}`);
   if (published.status?.privacyStatus !== 'public') {
     throw new Error('Video exists but is not PUBLIC. Check YouTube Studio before sharing.');
   }
