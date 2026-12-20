@@ -1,7 +1,7 @@
 {
-  "profileId": "true-crime-pt-br",
+  "profileId": "true-crime-en",
   "channelName": "True Crime",
-  "language": "pt-BR",
+  "language": "en",
   "editorial": {
     "niche": "true_crime",
     "coverage": [
@@ -71,10 +71,10 @@
         "allowMultipleClips": true
       }
     ],
-    "language": "pt-BR",
-    "metadataLanguage": "pt-BR",
-    "titleLanguage": "pt-BR",
-    "onScreenTextLanguage": "pt-BR",
+    "language": "en",
+    "metadataLanguage": "en",
+    "titleLanguage": "en",
+    "onScreenTextLanguage": "en",
     "localizeForeignSourceHeadlines": true,
     "generateThumbnail": true,
     "generateCaptions": true,
