@@ -68,7 +68,7 @@ async function makeCaptions(duration) {
   const entries = chunks.map((text, i) => {
     const start = cursor;
     cursor += duration * weights[i] / total;
-    return `${i + 1}\\n${srtTime(start)} --> ${srtTime(Math.min(duration, cursor + 0.15))}\\n${text.trim()}\\n`;
+    return `${i + 1}\n${srtTime(start)} --> ${srtTime(Math.min(duration, cursor + 0.15))}\n${text.trim()}\n`;
   });
   await fsp.writeFile(SRT, entries.join('\n'), 'utf8');
 }
@@ -175,7 +175,7 @@ async function main() {
     },
     media: { body: fs.createReadStream(OUT) }
   }, { onUploadProgress: evt => {
-    if (evt.total) process.stdout.write(`\\rUpload: ${Math.round(evt.bytesRead / evt.total * 100)}%`);
+    if (evt.total) process.stdout.write(`\rUpload: ${Math.round(evt.bytesRead / evt.total * 100)}%`);
   }});
 
   const videoId = upload.data.id;
@@ -183,7 +183,7 @@ async function main() {
   const verify = await youtube.videos.list({ part: 'snippet,status', id: videoId });
   const published = verify.data.items?.[0];
   if (!published) throw new Error('Upload returned an ID but verification did not find the video.');
-  console.log('\\nUpload accepted. Video ID:', videoId);
+  console.log('\nUpload accepted. Video ID:', videoId);
   console.log('Privacy status:', published.status?.privacyStatus);
   console.log('Watch URL:', `https://www.youtube.com/watch?v=${videoId}`);
   if (published.status?.privacyStatus !== 'public') {
@@ -192,6 +192,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error('\\nPUBLISH FAILED:', error.message);
+  console.error('\nPUBLISH FAILED:', error.message);
   process.exitCode = 1;
 });
